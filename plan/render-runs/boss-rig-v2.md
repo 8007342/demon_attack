@@ -115,3 +115,43 @@ unreachable at that resolution. Proposed (operator to choose): restore the funct
 the rig after the matte, or scale the anchor tolerance to the generation resolution. The operator, through
 doris-windows: carrier1 s2490001 "is a really cool ship, I like that one". Nothing ships until the licences in
 `plan/licences-round-3.md` are signed.
+
+## Windows restore (2026-11-30, operator decision on benchmark 1)
+
+The operator chose the first option above: the rig owns the functional windows. `rigsheet v2windows` (design §8)
+hard-mattes the candidate, then composites the rig-only finish back over the core and bay mouths (dark-code texels of
+each gate window, flood-filled, pads included), 4 px rim, 8 px smoothstep feather, colour-matched per region to the
+candidate's mean and deviation on a 12 px ring (gain clamped 0.5–1.6), key holes under-painted, edge despilled
+(8 px). `v2gate --windows` reads the anchors on the restored image and IoU on the candidate. `finish.lua` collect:
+place → windows → gate → review → matte.
+
+```sh
+cd tools/rigsheet && go build -o ~/.cache/tillandsias-project/bin/rigsheet-windows . && go test -run Windows . && cd ../..
+O=~/.cache/tillandsias-project/boss-rig-v2; V=p45_h+000_b+000; B=~/.cache/tillandsias-project/bin/rigsheet-windows
+git show origin/work/boss-bench-1-results:art/bench/boss-bundle-1/results/option-a/<cand>.png > RAW.png
+$B v2place   $O <hull> $V RAW.png wr_cand.png
+$B v2windows $O <hull> $V $O/<hull>/v2/$V/wr_cand.png REST.png '#00FF00'
+$B v2gate    $O <hull> $V $O/<hull>/v2/$V/wr_cand.png '#00FF00' --windows REST.png
+$B v2winsheet $O art/contact/boss-rig-v2-windows-bench1.png TITLE '#00FF00' <hull>:$V:PLACED:REST:LABEL ...
+# end to end on a copy of the hull's outputs:
+RIGSHEET=$B lua tools/rigkit/finish.lua art/families/alien-carriers.json COPY carrier1-thorn --backend comfy-gpu --collect RAW1 RAW2
+```
+
+| Candidate | IoU | bayL / bayR / core before | after | Gate | Ring gain (R, G, B) |
+|---|---|---|---|---|---|
+| carrier1-thorn s2490001 | 0.951 | 1.62 / 3.51 / 5.01 | 0.13 / 0.52 / 0.00 | pass | 0.50 / 0.50 / 0.50 |
+| carrier1-thorn s2490002 | 0.976 | 5.43 / 5.06 / 1.91 | 0.19 / 0.21 / 0.00 | pass | 0.97 / 0.88 / 0.62 |
+| carrier5-thorn s2490001 | 0.985 | 7.94 / 9.63 / 3.59 | 0.75 / 1.20 / 0.00 | pass | 0.50 / 0.59 / 0.50 |
+| carrier5-thorn s2490002 | 0.979 | 4.37 / 8.24 / 7.74 | 0.00 / 0.00 / 0.00 | pass | 0.50 / 0.50 / 0.50 |
+
+- One restored region per prow, 38 503 texels (the mouth slab joins core and both bays); about 3 s per candidate (2820 × 2520 frame, PNG I/O included).
+- `finish.lua --collect` on a copy of carrier1-thorn: both candidates pass, the first is picked (no `--review`),
+  27 layers matted from the restored view.
+- Sheet: `art/contact/boss-rig-v2-windows-bench1.png` (restored view, prow crop before on the key, after on grey,
+  anchors crossed). No candidate image is committed.
+- Still visible: the candidates are dark at the prow (ring means 11–35 against the rig's 59–92), so the gain sits on
+  its 0.5 floor and the restored bay pads read flat; carrier5-thorn s2490001 paints its mouth taller than the rig's,
+  and that extra dark band stays above the restored mouth; the rig's turret spikes now show above the model's turret
+  heads.
+- Licences: Flux-2-Klein-4B output is approved by the operator except its text encoder
+  (`plan/licences-round-3.md`, "Operator decisions"); nothing from it ships until that is resolved.

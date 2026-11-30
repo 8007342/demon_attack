@@ -37,3 +37,8 @@ The boss finish stage SHALL take the same inputs for every backend (control pass
 #### Scenario: A candidate drifts off the rig
 - **WHEN** a generative candidate's silhouette IoU against the id mask is below 0.95
 - **THEN** it is rejected before review and never reaches a layer, and the rig-only layers stay
+
+#### Scenario: The rig owns the functional windows
+- **WHEN** a generative candidate paints the core maw or a bay mouth a few frame px off the rig (benchmark 1: 1.6 to 9.6 px at 512 x 512)
+- **THEN** after the hard matte the pipeline composites the rig's own window pixels back, out to a 4 px rim with an 8 px feather, colour-matched to the candidate's surface on the ring around them
+- **AND** the anchor gate reads the restored image, while the IoU gate still reads the candidate's own silhouette
