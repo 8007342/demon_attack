@@ -90,3 +90,33 @@ Full feature: the widescreen margins take the same altitude, coverage and grade.
 ## 9. Determinism
 The ascent reads the model and never writes it. A test runs one seeded console Boss Fight with the ascent on and off
 and asserts identical event logs and model state. The calibration gates are untouched by the prototype.
+
+## 10. The prototype as built (2026-11-30)
+What the code showed, and where the prototype departs from §1–§9:
+- **The shrink's anchor.** A uniform scale about the fixed nadir (180, 340) after the altitude stretch puts the war
+  off the bottom of the arena at A 2.4 (the stretch alone takes row 300 to 479). `ArenaCamera` instead scales about
+  the war's anchor row (`warRow` 300, as the altitude stretches it) and pulls that anchor to the nadir with the
+  climb (`nadirPull`). With s 1 and pull 0 the matrix is today's; the follow's pan is scaled by s as planned.
+- **The ladder is interpolated by altitude.** `AscentState` runs its own spring (or the 1 s reduced ramp) from the
+  director's altitude at the stage change to the stage's A, and reads s, coverage and grade from the table between
+  the rungs. The table's s values are used as written (s = (A₀/A)^0.8 does not give 0.62 at stage 1).
+- **The director keeps its own altitude.** Zoom, cues, follow and horizon drop read the director's unchanged
+  altitude; only the background camera (and the ground sprites' altitude) take the ascent's. The gameplay zoom is
+  identical with the ascent on and off (tested).
+- **The cloud punch and surge at the transformation's start are visual only:** no `bossCloudPunch` or
+  `bossSpeedSurge` is queued, so the event log is the same with the ascent on and off (tested). The punch exposed a
+  bug in `CarrierPresentation.paintCues` (a three-colour gradient without stops threw in paint, losing that frame);
+  fixed.
+- **Residency.** The next hull lives in a second `BossPainter` (`AscentLayer.next`), loaded when the fight becomes
+  ready; at the swap point (transformation 0.9 s) the scene's painter adopts its art (`BossPainter.adopt`) and
+  evicts the old hull's assets at once. The crossfade draws clones of the old composites, unbent, over the new hull
+  (the new hull grows from the old extent while the ghost fades), and the flash is a short white-out over the arena
+  plus a hot core. A grown hull keeps its key through `BossPainter.hullOverride` and is assembled by its own tour's
+  grammar.
+- **Ground missiles** draw nothing under the deck: below 40 % of their flight at stage 1 their body and smoke are
+  hidden; the target marker (from 25 %) still warns.
+- **The deck's cost** is more than §8 planned: FULL 11 draw calls and 1 saveLayer (opaque margins and a blurred
+  feather, sky, stars, two billow layers, four holes, the horizon fade); LITE 5 and 1. The full feature should bake
+  the holes into one mask.
+- **Not done in the prototype:** the hull drawn in the headroom band above a tall phone's arena does not grow over
+  the crossfade; the widescreen margins and the air fog slots ignore the climb (task 2.3).

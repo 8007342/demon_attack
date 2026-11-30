@@ -34,6 +34,11 @@ abstract interface class GroundOccluders {
 }
 
 class GroundPainter {
+  /// --- boss-ascent (design §3): a ground missile's flight progress below
+  /// which it is still under the cloud deck (its body and smoke hidden; its
+  /// target marker still warns). 0: always drawn.
+  double missileDeckT = 0;
+
   ui.Image? image;
 
   // --- ground war v4: mixed forces (tools/ground_troops) and plant depth.
@@ -1402,10 +1407,11 @@ class GroundPainter {
         }
       }
     }
+    if (m.t < missileDeckT) return; // --- boss-ascent: under the deck
     // Smoke trail: analytic, from earlier points on the same fixed path.
     for (var k = 6; k >= 1; k--) {
       final t = m.t - k * .055;
-      if (t <= 0) continue;
+      if (t <= 0 || t < missileDeckT) continue;
       final x = m.xAt(t), y = m.yAt(t);
       final grow = GroundTuning.missileMinSize +
           (GroundTuning.missileMaxSize - GroundTuning.missileMinSize) * t * t;

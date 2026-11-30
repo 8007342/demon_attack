@@ -419,6 +419,8 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
     heartNotice = null;
     _resetComms();
     start.applyTo(model);
+    // --- boss-ascent: the climb is presentation only (the scene's).
+    scene.bossDirector.ascent = start.bossFight?.ascent ?? false;
   }
   // --- end console route
 

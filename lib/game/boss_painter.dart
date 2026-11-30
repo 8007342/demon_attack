@@ -495,7 +495,10 @@ class BossPainter {
     final needed =
         model.boss != null || model.wreckBoss != null || model.level >= 4;
     final cls = classFor(model.cycle);
-    final heroHull = heroForRun(model.cycle, model.bossVariant);
+    // --- boss-ascent: a grown hull (design §5) replaces the run's.
+    final heroHull =
+        BossHeroAtlas.hulls[hullOverride] ??
+        heroForRun(model.cycle, model.bossVariant);
     final want = heroHull?.key ?? 'frontal:$cls';
     if (!needed) {
       if (anyReady && loadedKey != null) {
@@ -561,6 +564,52 @@ class BossPainter {
           _loadingKey = null;
         });
   }
+
+  // --- boss-ascent (design §5): the growth swap's two resident hulls. The
+  // scene keeps a second painter with the next form's hull preloaded; at
+  // the swap this one adopts it and frees its own art at once.
+  /// A hull key drawn instead of the run's (null: the run's own).
+  String? hullOverride;
+
+  /// Takes over [next]'s resident hull (its pages, belly and data page)
+  /// and evicts this painter's own assets; [next] is left empty. The
+  /// composites are rebuilt for the new hull on the next draw.
+  void adopt(BossPainter next, void Function(String asset) evict) {
+    final old = loadedKey;
+    final key = next.loadedKey;
+    if (key == null || next.hero == null) return;
+    _dropMeshes();
+    hero = next.hero;
+    heroPages = next.heroPages;
+    renderData = next.renderData;
+    bellyImage = next.bellyImage;
+    bellySprite = next.bellySprite;
+    image = null;
+    loadedClass = next.loadedClass;
+    loadedKey = key;
+    hullOverride = key;
+    _loadingKey = null;
+    assembly = null;
+    next
+      ..hero = null
+      ..heroPages = null
+      ..renderData = null
+      ..bellyImage = null
+      ..bellySprite = null
+      ..loadedClass = null
+      ..loadedKey = null
+      ..hullOverride = null
+      .._loadingKey = null;
+    if (old != null && old != key) assetsOf(old).forEach(evict);
+  }
+
+  /// Clones of the current composites (back, then front) with their
+  /// hull-local rects: the old hull's look, kept for the crossfade after
+  /// [adopt] disposes the composites themselves. The caller disposes them.
+  List<(ui.Image, Rect)> ghost() => [
+    for (final front in const [false, true])
+      if (_composed[front] case (final c, _)) (c.image.clone(), c.rect),
+  ];
 
   final Paint _paint = Paint()
     ..isAntiAlias = false
