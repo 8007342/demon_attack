@@ -388,6 +388,7 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
       GameEvents.listen(MusicBridge().call),
       GameEvents.listen(scene.music.onGameEvent),
       GameEvents.listen(songs.onGameEvent), // --- adaptive-soundtrack
+      GameEvents.listen(scene.bossDebris.onGameEvent), // --- boss-fight-console
     ];
     scene.topScores = board;
     installPrompt.addListener(_installChanged); // --- pwa-install
@@ -569,6 +570,7 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
         !_endingScheduled &&
         model.mode == RunMode.victory &&
         model.finalBoss &&
+        !model.bossFight && // --- boss-fight-console: back to the console
         model.transitionProgress >= .72) {
       _endingScheduled = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -630,6 +632,11 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
   void _finishRun({required bool failed}) {
     if (handledRunEnd) return;
     handledRunEnd = true;
+    // --- boss-fight-console: a Boss Fight returns to the console.
+    if (model.bossFight) {
+      _endBossFight();
+      return;
+    }
     // --- console route: a console run is never ranked. It shows its result
     // beside the board, tagged, with no initials entry and no POST; the
     // player's own saved run and unlock history are left untouched.
@@ -672,6 +679,33 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
     screen = 'ranking';
     _title(keepScreen: true);
     _routeFinalScore();
+  }
+
+  // --- boss-fight-console: the fight's outcome for the console, then back
+  // to it (after this frame: the defeat's music cue still plays first).
+  void _endBossFight() {
+    final start = widget.consoleStart;
+    final won = model.bossFightResult == BossFightResult.won;
+    if (start != null) {
+      lastBossFight.value = BossFightOutcome(
+        start: start,
+        result: won ? BossFightResult.won : BossFightResult.lost,
+        seconds: model.activeMilliseconds ~/ 1000,
+        // The carrier's kill gives a life back (approximate: hearts too).
+        shipsLost: (ArcadeModel.bossFightLives + (won ? 1 : 0) - model.lives)
+            .clamp(0, 99),
+      );
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _musicCue('menu', 1, 1, 0);
+      final nav = Navigator.of(context);
+      if (nav.canPop()) {
+        nav.pop();
+      } else {
+        nav.pushReplacementNamed(consoleRoute);
+      }
+    });
   }
 
   Future<void> _routeFinalScore() async {
@@ -2058,8 +2092,10 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
     decoration: BoxDecoration(
       border: Border.all(color: const Color(0xFF6B5A33)),
     ),
-    child: const Text(
-      'CONSOLE RUN · NOT RANKED',
+    child: Text(
+      model.bossFight // --- boss-fight-console
+          ? 'BOSS FIGHT · NOT RANKED'
+          : 'CONSOLE RUN · NOT RANKED',
       style: TextStyle(fontSize: 7, letterSpacing: 1.2, color: gold),
     ),
   );

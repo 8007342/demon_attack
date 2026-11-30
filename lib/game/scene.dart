@@ -26,6 +26,7 @@ import 'bonus/levels/wind_kites_atlas.dart'; // --- crosswind
 import 'boss_painter.dart';
 import 'carrier_breakup_painter.dart';
 import 'carrier_hatch_painter.dart';
+import 'boss_fight_painters.dart'; // --- boss-fight-console
 import 'carrier_presentation.dart';
 import 'carrier_script.dart' show CarrierApproachScript;
 import 'dive_shield.dart'; // --- dive-shield-thinning
@@ -86,6 +87,11 @@ class DemonScene extends FlameGame {
   /// carrier-v3: the field, the gates and the speed cues.
   final carrierV3 = CarrierPresentation();
   final hatchPainter = CarrierHatchPainter(); // --- carrier-hatches
+  // --- boss-fight-console: the debris that breaks off the carrier (fed
+  // the model's decay events through GameEvents.listen in main.dart) and
+  // the cues on what takes damage now.
+  final bossDebris = BossDebrisLayer();
+  final bossCues = BossCuePainter();
   // --- hatch-emergence: the launched creatures' one-shot emergence.
   final emergence = HatchEmergence();
   final emergencePainter = HatchEmergencePainter();
@@ -406,6 +412,13 @@ class DemonScene extends FlameGame {
     // --- carrier-hatches Part B: the hull's components, cut at install.
     if (armada.carrier && model.level >= 4) breakup.prepare(armada);
     breakup.update(model, bossDirector, reduced: reduced);
+    bossDebris.update(
+      dt,
+      carrier: model.boss ?? model.wreckBoss,
+      route: model.cycle,
+      armada: armada,
+      calm: reduced,
+    ); // --- boss-fight-console
   }
 
   /// Feeds the fog its clock and the flight distance (visual only). The fog
@@ -1418,6 +1431,19 @@ class DemonScene extends FlameGame {
     final b = model.boss;
     if (b != null && !_carrierFrontFirst(b)) _carrierFront(c, b);
     _bossWrecks(c); // --- boss-grandeur: plates, modules, the collapse
+    // --- boss-fight-console: the debris, then the readability cues.
+    bossDebris.paint(c, calm: sectors.flyover.reducedMotion);
+    if (b != null && b.fightReady) {
+      bossCues.paint(
+        c,
+        b,
+        (x, y) =>
+            Offset(b.x, b.y) +
+            (armada.carrier ? armada.bent(x, y) : Offset(x, y)),
+        clock: model.visualClock,
+        calm: sectors.flyover.reducedMotion,
+      );
+    }
     // --- atmosphere: one or two very thin sheets over the arena, creatures
     // and carrier included. Bullets, the player, tells and the HUD are drawn
     // after them: never fogged (research §11).
@@ -4126,6 +4152,21 @@ class DemonScene extends FlameGame {
       );
       paint.color = const Color(0xFFFFD54F).withValues(alpha: 1 - u);
       c.drawRect(Rect.fromCenter(center: at, width: 3, height: 3), paint);
+      // --- boss-fight-console: an immune carrier hit adds a violet ring
+      // (steady, not growing, with the calm look).
+      if (f.carrier) {
+        final calm = sectors.flyover.reducedMotion;
+        c.drawCircle(
+          at,
+          calm ? 6 : 3 + 10 * u,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.5
+            ..color = BossCuePainter.immune.withValues(
+              alpha: (calm ? .7 : 1) * (1 - u),
+            ),
+        );
+      }
       if (sectors.flyover.reducedMotion || !sparks) continue;
       // Away from the sentinel's centre (a ricochet off its ward).
       final away = math.atan2(f.y - f.cy, f.x - f.cx);

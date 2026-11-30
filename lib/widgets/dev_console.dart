@@ -6,6 +6,8 @@
 // (ArcadeModel.startAt with console: true; ArcadePage reads model.ranked).
 import 'package:flutter/material.dart';
 
+import '../game/boss_atlas.dart'; // --- boss-fight-console
+import '../game/boss_grammar.dart'; // --- boss-fight-console
 import '../game/model.dart';
 import '../game/scene.dart' show ink, mint, gold;
 import '../review/dev_nav.dart';
@@ -45,7 +47,26 @@ class ConsoleStart {
     this.wave = 1,
     this.bonus,
     this.carrier = ConsoleCarrier.fight,
+    this.bossFight,
   });
+
+  /// --- boss-fight-console: a Boss Fight (null: any other console run).
+  final BossFightOptions? bossFight;
+
+  /// --- boss-fight-console: the carrier of [route] at once, 20 lives,
+  /// never ranked; its end returns to the console.
+  factory ConsoleStart.bossFight({
+    Difficulty difficulty = Difficulty.normal,
+    int route = 0,
+    BossFightOptions options = const BossFightOptions(),
+  }) => ConsoleStart(
+    difficulty: difficulty,
+    sector: 5,
+    route: route,
+    wave: ArcadeModel.wavesFor(sector: 5, route: route),
+    carrier: options.decay ? ConsoleCarrier.decay : ConsoleCarrier.fight,
+    bossFight: options,
+  );
 
   /// --- console boss launcher (C2): how sector 5 begins.
   final ConsoleCarrier carrier;
@@ -112,6 +133,17 @@ class ConsoleStart {
   }
 
   void applyTo(ArcadeModel model) {
+    // --- boss-fight-console
+    final fight = bossFight;
+    if (fight != null) {
+      model.startBossFight(
+        difficulty: difficulty,
+        route: route,
+        decay: fight.decay,
+        runSeed: BossFightOptions.seedFor(route, fight.set),
+      );
+      return;
+    }
     model.startAt(
       difficulty: difficulty,
       sector: sector,
@@ -127,9 +159,92 @@ class ConsoleStart {
     model.consoleDecay = sector == 5 && carrier == ConsoleCarrier.decay;
   }
 
-  String get label =>
-      'RUN ${route + 1} · SECTOR $sector${sector == 5 ? '' : ' · WAVE $wave'}';
+  String get label => bossFight != null
+      ? 'BOSS FIGHT · RUN ${route + 1} · '
+            '${BossFightOptions.setLabel(route, bossFight!.set)}'
+      : 'RUN ${route + 1} · SECTOR $sector${sector == 5 ? '' : ' · WAVE $wave'}';
 }
+
+/// --- boss-fight-console: the Boss Fight's choices beyond the run and the
+/// difficulty. A later option (boss-ascent's `ascent`) is one more field
+/// here, read in [ConsoleStart.applyTo].
+@immutable
+class BossFightOptions {
+  const BossFightOptions({this.set = 0, this.decay = false});
+
+  /// Index into [setsOf] (the run's live carriers; run 1 has three).
+  final int set;
+
+  /// The console's fast-forwarded decay (one step every 2.5 s).
+  final bool decay;
+
+  /// The live carrier hulls of run [route] (zero-based): its baked set
+  /// combinations that are packed (`art/families/alien-carriers.json`).
+  static List<String> setsOf(int route) {
+    final packed = BossHeroAtlas.hulls.keys.toSet();
+    final all = BossGrammar.baked[route.clamp(0, 4)];
+    final live = [
+      for (final k in all)
+        if (packed.contains(k)) k,
+    ];
+    return live.isEmpty ? all : live;
+  }
+
+  /// The set's name as the code calls it (`carrier1-thorn` → `THORN`).
+  static String setLabel(int route, int set) {
+    final sets = setsOf(route);
+    final key = sets[set.clamp(0, sets.length - 1)];
+    return key.substring(key.indexOf('-') + 1).toUpperCase();
+  }
+
+  /// The hull key of [set] on run [route].
+  static String hullOf(int route, int set) {
+    final sets = setsOf(route);
+    return sets[set.clamp(0, sets.length - 1)];
+  }
+
+  /// The first run seed (from 1) whose carrier on [route] is [set]: the
+  /// set comes from the seed, as in a real run (`BossGrammar.variantFor`).
+  static int seedFor(int route, int set) {
+    final want = hullOf(route, set);
+    final packed = BossHeroAtlas.hulls.keys.toSet();
+    for (var seed = 1; seed < 1 << 16; seed++) {
+      final a = BossGrammar.forRun(
+        route: route,
+        variant: BossGrammar.variantFor(seed, route),
+        packed: packed,
+      );
+      if (a.hull == want) return seed;
+    }
+    return 1;
+  }
+}
+
+/// --- boss-fight-console: how the last Boss Fight went (the console shows
+/// it on return; one per page view, never stored).
+@immutable
+class BossFightOutcome {
+  const BossFightOutcome({
+    required this.start,
+    required this.result,
+    required this.seconds,
+    required this.shipsLost,
+  });
+  final ConsoleStart start;
+  final BossFightResult result;
+  final int seconds, shipsLost;
+
+  String get label {
+    final m = seconds ~/ 60, s = (seconds % 60).toString().padLeft(2, '0');
+    return 'LAST FIGHT · ${start.label.replaceFirst('BOSS FIGHT · ', '')} · '
+        '${start.difficulty.name.toUpperCase()} · '
+        '${result == BossFightResult.won ? 'WON' : 'LOST'} · $m:$s · '
+        '$shipsLost ${shipsLost == 1 ? 'SHIP' : 'SHIPS'} LOST';
+  }
+}
+
+/// The last Boss Fight's outcome (set by ArcadePage as it returns).
+final lastBossFight = ValueNotifier<BossFightOutcome?>(null);
 
 /// --- console boss launcher (operator C2): the carrier's approach (its
 /// launch waves), its fight straight away, or its fight with the decay
@@ -166,6 +281,10 @@ class _DevConsolePageState extends State<DevConsolePage> {
 
   /// --- console boss launcher (C2).
   ConsoleCarrier carrier = ConsoleCarrier.fight;
+
+  /// --- boss-fight-console: the set of the run's carrier, the decay.
+  int fightSet = 0;
+  bool fightDecay = false;
   String? get _bonusId =>
       bonus == 0 || sector == 5 ? null : bonusLevels[bonus - 1].id;
 
@@ -376,6 +495,9 @@ class _DevConsolePageState extends State<DevConsolePage> {
                     const SizedBox(height: 22),
                     const DevNavBar(current: DevPage.console),
                   ],
+                  // --- boss-fight-console: the Boss Fight panel.
+                  const SizedBox(height: 22),
+                  _bossFightPanel(),
                   // --- adaptive-soundtrack: hear the score's sections and
                   // transitions, driven by the game's own events.
                   const SizedBox(height: 22),
@@ -393,6 +515,106 @@ class _DevConsolePageState extends State<DevConsolePage> {
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  // --- boss-fight-console: run, set, difficulty and decay, then FIGHT.
+  Widget _bossFightPanel() {
+    final sets = BossFightOptions.setsOf(route);
+    final set = fightSet.clamp(0, sets.length - 1);
+    final start = ConsoleStart.bossFight(
+      difficulty: difficulty,
+      route: route,
+      options: BossFightOptions(set: set, decay: fightDecay),
+    );
+    return Container(
+      key: const ValueKey('console-fight-panel'),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: _panel,
+        border: Border.all(color: const Color(0xFF6B5A33)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _heading('BOSS FIGHT'),
+          _label('THE CARRIER AT ONCE · 20 LIVES · NOT RANKED', _dim, 8),
+          const SizedBox(height: 14),
+          _heading('RUN'),
+          _choices(
+            'fight-run',
+            ['1', '2', '3', '4', '5'],
+            route,
+            (i) => setState(() {
+              route = i;
+              fightSet = 0;
+            }),
+          ),
+          if (sets.length > 1) ...[
+            const SizedBox(height: 14),
+            _heading('SET'),
+            _choices(
+              'fight-set',
+              [
+                for (var i = 0; i < sets.length; i++)
+                  BossFightOptions.setLabel(route, i),
+              ],
+              set,
+              (i) => setState(() => fightSet = i),
+            ),
+          ],
+          const SizedBox(height: 14),
+          _heading('DIFFICULTY'),
+          _choices(
+            'fight-difficulty',
+            [for (final d in Difficulty.values) d.name.toUpperCase()],
+            Difficulty.values.indexOf(difficulty),
+            (i) => setState(() => difficulty = Difficulty.values[i]),
+          ),
+          const SizedBox(height: 14),
+          _heading('DECAY'),
+          _choices(
+            'fight-decay',
+            ['REAL FIGHT', 'FAST DECAY'],
+            fightDecay ? 1 : 0,
+            (i) => setState(() => fightDecay = i == 1),
+          ),
+          const SizedBox(height: 8),
+          _label(BossFightOptions.hullOf(route, set), _faint, 8),
+          const SizedBox(height: 14),
+          FilledButton(
+            key: const ValueKey('console-fight'),
+            style: FilledButton.styleFrom(backgroundColor: gold),
+            onPressed: () => _launch(start),
+            child: Text(
+              'FIGHT · RUN ${route + 1} · ${BossFightOptions.setLabel(route, set)}'
+              ' · ${difficulty.name.toUpperCase()}  →',
+              textAlign: TextAlign.center,
+            ),
+          ),
+          ValueListenableBuilder<BossFightOutcome?>(
+            valueListenable: lastBossFight,
+            builder: (_, last, _) => last == null
+                ? const SizedBox.shrink()
+                : Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: Text(
+                      last.label,
+                      key: const ValueKey('console-fight-last'),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 8,
+                        letterSpacing: 1.5,
+                        height: 1.4,
+                        color: last.result == BossFightResult.won
+                            ? mint
+                            : const Color(0xFFFF7A6B),
+                      ),
+                    ),
+                  ),
+          ),
+        ],
       ),
     );
   }
