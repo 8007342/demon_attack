@@ -21,11 +21,13 @@
 -- caller says the studio is up (--studio-up, after studio.status), else rig-only.
 --
 -- Every generative candidate goes through the same collect path: v2place (square -> render frame),
--- v2gate (IoU of the model's own silhouette on the key against the mat alpha >= finish.gate.iou,
--- core and bay windows within gate.anchor_px), optional --review (the lemonade vision model picks
--- among the passing candidates; pick and reason are appended to the ledger), then v2matte: the
--- projection bake with the mat alpha as the hard matte, rig-only under-paint where a layer is
--- occluded. Silhouette fidelity belongs to the pipeline, never to the model. Tilt views keep the
+-- v2windows (design 8: the hard matte, then the functional windows, core and bays, restored from
+-- the rig-only finish with a feathered, colour-matched rim; the rig owns those pixels), v2gate (IoU
+-- of the model's own silhouette on the key against the mat alpha >= finish.gate.iou; the core and
+-- bay windows within gate.anchor_px, read on the restored image), optional --review (the lemonade
+-- vision model picks among the passing restored candidates; pick and reason are appended to the
+-- ledger), then v2matte from the restored view: the projection bake with the mat alpha as the hard
+-- matte, rig-only under-paint where a layer is occluded. Silhouette fidelity belongs to the pipeline, never to the model. Tilt views keep the
 -- rig-only layers until the projection bake from the finished hero lands (tasks 5.6).
 local M = {}
 
@@ -106,10 +108,14 @@ function M.collect(o, view, raws)
   local pass = {}
   for i, raw in ipairs(raws) do
     local name = string.format('cand_%d.png', i - 1)
-    sh(q(BIN) .. ' v2place ' .. q(o.out) .. ' ' .. q(o.hull) .. ' ' .. q(view) .. ' ' .. q(raw) .. ' ' .. name)
-    local res = read(q(BIN) .. ' v2gate ' .. q(o.out) .. ' ' .. q(o.hull) .. ' ' .. q(view) .. ' ' .. q(d .. '/' .. name) .. ' "#00FF00"')
+    local rest = d .. '/' .. string.format('cand_%d_win.png', i - 1)
+    local args = q(o.out) .. ' ' .. q(o.hull) .. ' ' .. q(view) .. ' '
+    sh(q(BIN) .. ' v2place ' .. args .. q(raw) .. ' ' .. name)
+    local win = read(q(BIN) .. ' v2windows ' .. args .. q(d .. '/' .. name) .. ' ' .. q(rest) .. ' "#00FF00"')
+    io.stderr:write(string.format('windows %s %s: %s\n', view, raw, win))
+    local res = read(q(BIN) .. ' v2gate ' .. args .. q(d .. '/' .. name) .. ' "#00FF00" --windows ' .. q(rest))
     io.stderr:write(string.format('gate %s %s: %s\n', view, raw, res))
-    if res:find('"pass":true', 1, true) then pass[#pass + 1] = { raw = raw, placed = d .. '/' .. name, gate = res } end
+    if res:find('"pass":true', 1, true) then pass[#pass + 1] = { raw = raw, placed = d .. '/' .. name, restored = rest, gate = res } end
   end
   if #pass == 0 then
     io.stderr:write('finish: no candidate passed the gate for ' .. view .. '; the rig-only layers stay\n')
@@ -119,7 +125,7 @@ function M.collect(o, view, raws)
   if o.review and #pass > 1 then
     local job = o.out .. '/' .. o.hull .. '/v2/jobs/review-' .. view .. '.json'
     local cands = {}
-    for _, c in ipairs(pass) do cands[#cands + 1] = c.raw end
+    for _, c in ipairs(pass) do cands[#cands + 1] = c.restored end
     write(job, enc({ base = o.lemonade_base, model = jq(o.family, '.finish.lemonade.review_model'), candidates = cands,
       prompt = 'These are candidate paintings of one alien bio-organic carrier warship for a game. Pick the one that best ' ..
                'matches: ' .. o.prompt_text:sub(1, 600), seed = o.seed }))
@@ -129,8 +135,8 @@ function M.collect(o, view, raws)
   end
   local c = pass[pick]
   ledger(o.ledger, string.format('| %s | %s | %s | %s | %s |', os.date('!%Y-%m-%d %H:%M'), o.hull, view, c.raw, reason))
-  sh(q(BIN) .. ' v2matte ' .. q(o.out) .. ' ' .. q(o.hull) .. ' ' .. q(view) .. ' ' .. q(c.placed))
-  os.execute('cp ' .. q(c.placed) .. ' ' .. q(d .. '/fin_comp.png'))
+  sh(q(BIN) .. ' v2matte ' .. q(o.out) .. ' ' .. q(o.hull) .. ' ' .. q(view) .. ' ' .. q(c.restored))
+  os.execute('cp ' .. q(c.restored) .. ' ' .. q(d .. '/fin_comp.png'))
   return c
 end
 

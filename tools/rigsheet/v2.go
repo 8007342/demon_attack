@@ -5,7 +5,9 @@ package main
 //	rigsheet v2lineart OUT HULL                     lineart per view (composite) and per layer, from nd + mat
 //	rigsheet v2shade OUT HULL                       the rig-only finish backend: shaded RGBA per view and layer
 //	rigsheet v2matte OUT HULL VIEW FIN.png          project a finished view onto its layers (hard matte) + gate
-//	rigsheet v2gate OUT HULL VIEW FIN.png [KEY]     silhouette IoU and anchor gate of a finished view
+//	rigsheet v2gate OUT HULL VIEW FIN.png [KEY] [--windows R.png]  silhouette IoU (FIN) and anchor gate (R, else FIN)
+//	rigsheet v2windows OUT HULL VIEW FIN.png R.png [KEY]  hard matte + the rig's functional windows restored (v2windows.go)
+//	rigsheet v2winsheet OUT SHEET.png TITLE KEY HULL:VIEW:FIN:R:LABEL...  before/after sheet of v2windows
 //	rigsheet v2manifest OUT HULL                    parts.json (demon-attack.boss-parts/v1): layers, draw order, debris
 //	rigsheet v2budget OUT HULL                      resident RGBA of the stored layers, per candidate grid
 //	rigsheet v2sheet OUT HULL SHEET.png             contact sheet: tilt parallax + exploded breakaway layers
@@ -469,13 +471,16 @@ func cmdV2Matte(a []string) {
 type gateResult struct {
 	IoU     float64            `json:"iou"`
 	Anchors map[string]float64 `json:"anchor_err_px"`
+	Windows bool               `json:"windows_restored,omitempty"`
 	Pass    bool               `json:"pass"`
 	Notes   []string           `json:"notes,omitempty"`
 }
 
 // gateView: the finished image's own silhouette (alpha, or not-key when a key colour is given) against
-// the mat alpha, and each dark functional window (core, bays) found back within anchor_px.
-func gateView(r *v2Raw, t string, fin *image.NRGBA, key *color.NRGBA) gateResult {
+// the mat alpha, and each dark functional window (core, bays) found back within anchor_px. With
+// win (the v2windows output), the anchors are read on it instead: the rig owns the windows, the
+// model's silhouette is still what IoU measures.
+func gateView(r *v2Raw, t string, fin *image.NRGBA, key *color.NRGBA, win *image.NRGBA) gateResult {
 	d := filepath.Join(r.dir, t)
 	m := load(filepath.Join(d, "comp_mat.png"))
 	if fin.Bounds() != m.Bounds() {
@@ -483,10 +488,10 @@ func gateView(r *v2Raw, t string, fin *image.NRGBA, key *color.NRGBA) gateResult
 	}
 	gt := r.finish()["gate"].(map[string]any)
 	inter, uni := 0, 0
+	keyed := keyTest(fin, key)
 	solid := func(k int) bool {
 		if key != nil {
-			c := fin.Pix[k : k+3]
-			return math.Abs(float64(c[0])-float64(key.R))+math.Abs(float64(c[1])-float64(key.G))+math.Abs(float64(c[2])-float64(key.B)) > 90
+			return !keyed(k)
 		}
 		return fin.Pix[k+3] >= 128
 	}
@@ -499,56 +504,24 @@ func gateView(r *v2Raw, t string, fin *image.NRGBA, key *color.NRGBA) gateResult
 			uni++
 		}
 	}
-	res := gateResult{IoU: float64(inter) / math.Max(1, float64(uni)), Anchors: map[string]float64{}}
-	darkCode := r.Codes["dark"]
-	for name, raw := range r.Views[t].Anchors {
-		var an struct{ X, Y float64 }
-		if json.Unmarshal(raw, &an) != nil || !(name == "core" || strings.HasPrefix(name, "bay")) {
-			continue
+	res := gateResult{IoU: float64(inter) / math.Max(1, float64(uni))}
+	if win != nil {
+		if win.Bounds() != m.Bounds() {
+			fail("v2gate --windows: %v, want %v", win.Bounds(), m.Bounds())
 		}
-		// expected: the centroid of the rig's dark texels near the anchor; found: the finished image's
-		// darkest-quartile texels in the same window
-		cx, cy := (an.X-r.Frame[0])*r.PPU, (an.Y-r.Frame[1])*r.PPU
-		rad := 14 * r.PPU
-		var ex, ey, en, fx, fy, fn float64
-		lum := []float64{}
-		for y := int(cy - rad); y <= int(cy+rad); y++ {
-			for x := int(cx - rad); x <= int(cx+rad); x++ {
-				if x < 0 || y < 0 || x >= m.Bounds().Dx() || y >= m.Bounds().Dy() {
-					continue
-				}
-				k := y*m.Stride + x*4
-				if int(m.Pix[k]) == darkCode && m.Pix[k+3] >= 128 {
-					ex, ey, en = ex+float64(x), ey+float64(y), en+1
-					lum = append(lum, float64(fin.Pix[k])+float64(fin.Pix[k+1])+float64(fin.Pix[k+2]))
-				}
-			}
-		}
-		if en == 0 {
-			continue
-		}
-		sort.Float64s(lum)
-		th := lum[len(lum)*3/4]
-		for y := int(cy - rad); y <= int(cy+rad); y++ {
-			for x := int(cx - rad); x <= int(cx+rad); x++ {
-				if x < 0 || y < 0 || x >= m.Bounds().Dx() || y >= m.Bounds().Dy() {
-					continue
-				}
-				k := y*m.Stride + x*4
-				if solid(k) && float64(fin.Pix[k])+float64(fin.Pix[k+1])+float64(fin.Pix[k+2]) <= th {
-					fx, fy, fn = fx+float64(x), fy+float64(y), fn+1
-				}
-			}
-		}
-		if fn == 0 {
-			res.Anchors[name] = 1e9
-			continue
-		}
-		res.Anchors[name] = math.Round(math.Hypot(fx/fn-ex/en, fy/fn-ey/en)*100) / 100
+		res.Anchors = anchorErrors(m, win, funcWindows(r, t), r.Codes["dark"], func(k int) bool { return win.Pix[k+3] >= 128 })
+		res.Windows = true
+	} else {
+		res.Anchors = anchorErrors(m, fin, funcWindows(r, t), r.Codes["dark"], solid)
 	}
 	res.Pass = res.IoU >= gt["iou"].(float64)
-	for n, e := range res.Anchors {
-		if e > gt["anchor_px"].(float64) {
+	names := []string{}
+	for n := range res.Anchors {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	for _, n := range names {
+		if e := res.Anchors[n]; e > gt["anchor_px"].(float64) {
 			res.Pass = false
 			res.Notes = append(res.Notes, fmt.Sprintf("%s off by %.1f px", n, e))
 		}
@@ -556,14 +529,26 @@ func gateView(r *v2Raw, t string, fin *image.NRGBA, key *color.NRGBA) gateResult
 	return res
 }
 
+// rigsheet v2gate OUT HULL VIEW FIN.png [KEY] [--windows RESTORED.png]
 func cmdV2Gate(a []string) {
+	var win *image.NRGBA
+	rest := []string{}
+	for i := 0; i < len(a); i++ {
+		if a[i] == "--windows" && i+1 < len(a) {
+			win = load(a[i+1])
+			i++
+			continue
+		}
+		rest = append(rest, a[i])
+	}
+	a = rest
 	r := readV2(a[0], a[1])
 	var key *color.NRGBA
 	if len(a) > 4 {
 		k := hex(a[4])
 		key = &k
 	}
-	res := gateView(r, a[2], load(a[3]), key)
+	res := gateView(r, a[2], load(a[3]), key, win)
 	b, _ := json.Marshal(res)
 	fmt.Println(string(b))
 	if !res.Pass {

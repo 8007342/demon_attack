@@ -31,6 +31,9 @@
 - [ ] 4.6 Tilt views from a generative hero: project the finished hero onto the mesh (the `tools/rigkit/bake.py` route) instead of the rig-only shade
 - [ ] 4.7 First live lemonade run once Tillandsias ships #1775 (probe, one hero job per demo hull, gate, review, ledger)
 - [ ] 4.8 comfy-gpu: run one studio job from `jobs/comfy-<view>.json` through `--collect`
+- [x] 4.9 `rigsheet v2windows` (design §8): hard matte, the functional windows (core, bays) restored from the rig-only finish with a feathered, colour-matched rim, key holes under-painted and the edge despilled; parameters `finish.windows`
+- [x] 4.10 `v2gate --windows`: anchors on the restored image, IoU on the candidate's own silhouette; `finish.lua` collect is place → windows → gate → review → matte (of the restored pick)
+- [x] 4.11 Fixture tests `go test -run Windows ./tools/rigsheet`; benchmark 1 re-gated (all four candidates pass, design §8); sheet `art/contact/boss-rig-v2-windows-bench1.png` (`rigsheet v2winsheet`)
 
 ## 5. Orchestration, sheets, ledger, bench (design §3, §6)
 - [x] 5.1 `tools/rigkit/v2.lua`: render → lineart → finish → manifest → budget → sheet, timed per step

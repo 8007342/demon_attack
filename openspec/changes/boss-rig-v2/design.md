@@ -180,12 +180,13 @@ density, alpha = the part's own mat alpha. Every backend first runs rig-only (th
 ### 5.3 Collect: silhouette fidelity belongs to the pipeline
 Lemonade has no ControlNet: the references guide only semantically. So for every candidate:
 1. `v2place`: the square image back into the render frame (inverse of the bundle's letterbox).
-2. `v2gate`: IoU of the candidate's own silhouette (non-key pixels on the #00FF00 key) against the mat alpha
-   ≥ 0.95, and the core and bay windows (centroid of the darkest quartile in a 14-unit window vs the rig's dark
-   texels) within 3 px. Fail → discarded.
-3. `--review` (optional): the NPU vision model picks among the passing candidates (`POST /chat/completions`,
+2. `v2windows` (§8): the hard matte, then the functional windows restored from the rig.
+3. `v2gate --windows`: IoU of the candidate's own silhouette (non-key pixels on the #00FF00 key) against the mat
+   alpha ≥ 0.95, and, on the restored image, the core and bay windows (centroid of the darkest quartile in a
+   14-unit window vs the rig's dark texels) within 3 px. Fail → discarded.
+4. `--review` (optional): the NPU vision model picks among the passing restored candidates (`POST /chat/completions`,
    image_url data URIs, JSON `{pick, reason}`); pick and reason are appended to the ledger.
-4. `v2matte`, the projection bake with the id mask as the hard matte: each part takes the finished pixel where it is
+5. `v2matte` (of the restored view), the projection bake with the id mask as the hard matte: each part takes the finished pixel where it is
    visible in the composite, and the rig-only under-paint where it is occluded, so a released part never shows a
    hole. The result's alpha is always the rig's.
 Verified on carrier1-thorn with a stand-in candidate (the 1024² clay, letterboxed): IoU 0.996 and windows within
@@ -223,3 +224,55 @@ negative, seed 2490001, palette ramps, anchors in bundle px, gate thresholds, le
   farthest); compose vs composite diff is not yet gated.
 - Growth extent is capped at 1.38 until the dorsal clear zones scale (task 3.3).
 - Hatch tiers 3–4 release nothing on the demo hulls: no hatch-slot component reaches their rows.
+- The restored windows (§8) are the rig's geometry; where a candidate paints a different mouth (carrier5-thorn
+  s2490001 paints it taller), its extra dark surface stays beside the rig's mouth.
+
+## 8. Functional windows restored from the rig (operator decision, 2026-11-30)
+
+Benchmark 1 (§6; `plan/render-runs/boss-rig-v2.md`) ran Flux-2-Klein-4B at 512², ×5.5 to the frame. All four hero
+candidates passed IoU (0.951–0.985) and all failed the window anchors (1.6–9.6 frame px): ±3 frame px is ±0.5 px at
+512², unreachable. The operator chose to restore the functional windows from the rig after the matte, instead of
+scaling the tolerance. The core maw and the bay mouths are gameplay targets (shots aim at them, the bays launch from
+them), so the rig owns their pixels and positions, and the anchor check holds by construction.
+
+**Step.** `rigsheet v2windows OUT HULL VIEW PLACED.png RESTORED.png [KEY]` (`tools/rigsheet/v2windows.go`), run by
+`finish.lua` collect between `v2place` and `v2gate`. Parameters in the family, `finish.windows` (frame px):
+1. *Hard matte*: alpha = the composite mat alpha. Mat texels the model left on the key take the rig-only under-paint
+   (no key green reaches a layer); within `despill_px` (8) of the silhouette edge the key's dominant channel is held to
+   the larger of the other two (the ×5.5 upscale blends the key into the edge).
+2. *Mouth*: for each anchor the gate checks (`core`, `bay*`), the dark-code texels (`material_codes.dark`) in the
+   gate's own window (half side 14 units), flood-filled through dark texels out to twice that reach; enclosed texels
+   are added (the bay pads inside a mouth).
+3. *Weight*: 1 out to `rim_px` (4) from the mouth, the rim belonging to the rig too, then a smoothstep to 0 over
+   `feather_px` (8): the generated surface blends into rig-exact rims.
+4. *Colour match*: per connected restored region, the rig pixels are moved to the candidate's mean and standard
+   deviation per channel, measured on the ring (`rim_px`, `rim_px + feather_px + ring_px`] (`ring_px` 12) against the
+   rig's on the same texels; the gain is clamped to `gain` [0.5, 1.6]. An affine map with a positive gain keeps the
+   mouth the darkest thing in its window, so the gate finds it where the rig put it.
+5. The rig pixels are the rig-only finish (`v2shade`'s cel ramp) shaded in memory, never `fin_comp.png`, which collect
+   overwrites with the pick.
+
+**Why a step of its own, not a flag on `v2matte`.** `v2matte` projects one picked composite onto the part layers. The
+restore must happen before the gate and the review, on every candidate, on the composite; and the gate needs both the
+model's own silhouette (for IoU, which must stay an honest measure of the model) and the restored image (for the
+anchors). So: `v2windows` writes the restored composite, `v2gate --windows R.png` reads IoU on the placed candidate
+and the anchors on R, and `v2matte` then cuts the restored pick into layers unchanged.
+
+**Measured** (hero view p45_h+000_b+000, `work/boss-bench-1-results` 828e00b5; frame px; gate 3):
+
+| Candidate | IoU | bayL / bayR / core before | after |
+|---|---|---|---|
+| carrier1-thorn s2490001 | 0.951 | 1.62 / 3.51 / 5.01 | 0.13 / 0.52 / 0.00 |
+| carrier1-thorn s2490002 | 0.976 | 5.43 / 5.06 / 1.91 | 0.19 / 0.21 / 0.00 |
+| carrier5-thorn s2490001 | 0.985 | 7.94 / 9.63 / 3.59 | 0.75 / 1.20 / 0.00 |
+| carrier5-thorn s2490002 | 0.979 | 4.37 / 8.24 / 7.74 | 0.00 / 0.00 / 0.00 |
+
+All four now pass. The restored region is one connected region per prow (the mouth slab joins core and both bays),
+38 503 texels. Review sheet: `art/contact/boss-rig-v2-windows-bench1.png` (`rigsheet v2winsheet`). Fixture tests:
+`go test -run Windows ./tools/rigsheet` (a shifted mouth fails the gate before and passes after; the pad, the key hole,
+the colour match, the feather and the despill band).
+
+**Licences.** The operator approved the licences for Flux-2-Klein-4B output in shipped art except the 4B **text
+encoder**, which stays unresolved until Lemonade loads BFL's own `text_encoder/` files (`plan/licences-round-3.md`,
+"Operator decisions", 2026-11-30). Until that is settled, no Flux-2-Klein-4B output ships: the benchmark candidates
+and their restored views stay in the cache and on `work/boss-bench-1-results`; nothing generated goes to `assets/`.
