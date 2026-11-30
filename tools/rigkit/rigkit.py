@@ -384,7 +384,63 @@ def load_family(path):
     with open(path) as fh:
         g = json.load(fh)
     g['_path'] = os.path.relpath(os.path.abspath(path), ROOT)
+    expand_growth(g)
     return g
+
+
+# --- boss-rig-v2: composable growth (design 4) -- hulls past the base tour by rule
+ORDINALS = ['Sixth', 'Seventh', 'Eighth', 'Ninth', 'Tenth', 'Eleventh', 'Twelfth', 'Thirteenth', 'Fourteenth', 'Fifteenth']
+
+
+def expand_growth(g):
+    """Materialise growth.fills into hulls tour<N> (base tour + 1 ...): each adds one fill (an L/R pair
+    when its slot mirrors) and its set swaps to the previous hull; extent grows by extent_step."""
+    gr = g.get('growth')
+    if not gr:
+        return
+    base = g['hulls'][gr['base']]
+    slots = list(base['slots']); sets = dict(base.get('sets', {}))
+    count = len(instances(g, gr['base']))
+    for k, fill in enumerate(gr['fills']):
+        e = {key: fill[key] for key in ('slot', 'suffix', 'offset', 'set', 'mirror') if key in fill}
+        slots.append(e); sets.update(fill.get('sets', {}))
+        mod = g['slots'][fill['slot']]
+        count += 2 if (mod.get('mirror') or fill.get('mirror')) else 1
+        tour = base['tour'] + 1 + k
+        h = {key: v for key, v in base.items() if key not in ('slots', 'sets', 'title', 'tour', 'extent', 'replaces')}
+        h.update({'tour': tour, 'title': gr['title'].replace('{ordinal}', ORDINALS[k % len(ORDINALS)]),
+                  'extent': round(min(gr['max_extent'], base['extent'] + gr['extent_step'] * (k + 1)), 3),
+                  'slots': list(slots), 'sets': dict(sets), 'module_count': count,
+                  'generated': {'base': gr['base'], 'fills': k + 1}})
+        g['hulls']['tour%d' % tour] = h
+
+
+def check_growth(g):
+    """Rules of the growth block that need no geometry (rig.py --check gates the geometry)."""
+    gr = g.get('growth'); errs = []
+    if not gr:
+        return errs
+    seen = set()
+    for f in gr['fills']:
+        if f['slot'] not in g['slots']:
+            errs.append('growth: unknown slot %r' % f['slot']); continue
+        key = f['slot'] + '_' + f.get('suffix', '')
+        if key in seen or not f.get('suffix'):
+            errs.append('growth: fill %s needs a unique suffix' % key)
+        seen.add(key)
+        sl = g['slots'][f['slot']]
+        if not (sl.get('mirror') or f.get('mirror')) and abs(f['offset'][0]) > 1e-6:
+            errs.append('growth: unmirrored fill %s must sit on the centreline' % key)
+        for s2, setn in f.get('sets', {}).items():
+            if setn not in g['slots'].get(s2, {}).get('sets', {}):
+                errs.append('growth: %s has no set %r' % (s2, setn))
+    for name, h in g['hulls'].items():
+        if h.get('generated'):
+            if h['extent'] > gr['max_extent'] + 1e-9:
+                errs.append('%s: extent %.2f over the growth cap' % (name, h['extent']))
+            if h['module_count'] > gr['max_instances']:
+                errs.append('%s: %d instances over the growth cap %d' % (name, h['module_count'], gr['max_instances']))
+    return errs
 
 
 def module_def(g, slot, set_name):
@@ -565,6 +621,102 @@ def view_basis(g, pitch, yaw):
 def project(v, basis):
     right, up, _ = basis
     return (v.dot(right), -v.dot(up))  # arena units: x right, y down
+
+
+# --- boss-rig-v2: breakaway fracture groups (design 1)
+def _thin(g, slot, p):
+    bk = g['breakaway']; t = p['type']
+    if t == 'array':
+        t = p.get('child', {}).get('type', 'array')
+    return t in bk['thin_types'] and p['name'] not in bk.get('not_thin', {}).get(slot, [])
+
+
+def fracture_groups(g, hull):
+    """[{id, inst, slot, set, kind, prims, release, seq, thin, mount, mirror, core}] in instance order.
+    Release here is provisional for hatch_slots groups: hatch_release() settles it from the hero root."""
+    bk = g['breakaway']; st = bk['stages']; a1 = st.index('armour:1'); out = []
+    tmap = g['hulls'][hull].get('tag_map', {})
+    for inst in instances(g, hull):
+        slot = inst['slot']; d = inst['def']
+        if slot in bk['runtime']:
+            continue
+        core = slot in bk['core']; rank = d.get('detach')
+        body_rel = 'collapse' if core else bk['body_by_detach'][str(rank)]
+        seq = 99 if core else rank
+        parts = {'body': [], 'armour': [], 'spikes': []}
+        for p in d['prims']:
+            tag = tmap.get(p['tag'], p['tag'])
+            k = 'armour' if tag in bk['armour_tags'] else ('spikes' if _thin(g, slot, p) else 'body')
+            parts[k].append(p['name'])
+        bi = st.index(body_rel)
+        spk_rel = body_rel if bi <= a1 else st[max(a1, bi - 1)]
+        def rec(gid, kind, prims, rel, thin):
+            out.append({'id': gid, 'inst': inst['id'], 'slot': slot, 'set': inst['set'], 'kind': kind,
+                        'prims': prims, 'release': rel, 'seq': seq, 'thin': thin, 'mount': d.get('mount'),
+                        'mirror': inst['sign'], 'core': core})
+        if parts['body']:
+            rec(inst['id'], 'body', parts['body'], body_rel, False)
+        elif parts['spikes']:  # a thin-only module is its own body
+            rec(inst['id'], 'body', parts['spikes'], body_rel, True); parts['spikes'] = []
+        if parts['spikes']:
+            rec(inst['id'] + '.spikes', 'spikes', parts['spikes'], spk_rel, True)
+        if parts['armour']:
+            rec(inst['id'] + '.armour', 'armour', parts['armour'], bk['armour_by_mount'].get(d.get('mount'), 'armour:2'), False)
+    return out
+
+
+def hatch_release(g, hull, gr, root_xy):
+    """A dorsal group of a hatch slot goes with the upper hatch tier whose row (hero-view y, |x|) is
+    nearest its hero root, within hatch_reach; otherwise it keeps its rule release."""
+    bk = g['breakaway']
+    if gr['slot'] not in bk.get('hatch_slots', []) or gr['kind'] == 'armour':
+        return gr['release']
+    rows = bk['hatch_rows'][min(max(g['hulls'][hull].get('tour', 1), 1), len(bk['hatch_rows'])) - 1]
+    best = None
+    for t, (y, x) in enumerate(rows):
+        dd = math.hypot(abs(root_xy[0]) - x, root_xy[1] - y)
+        if dd <= bk['hatch_reach'] and (best is None or dd < best[0]):
+            best = (dd, t)
+    return 'hatch:%d' % (best[1] + 1) if best else gr['release']
+
+
+def verify_hatch_rows(g):
+    """breakaway.hatch_rows must equal CarrierHatches._rows (the simulation owns the tiers)."""
+    bk = g.get('breakaway', {}); src = bk.get('verify_hatch_rows')
+    if not src:
+        return []
+    txt = open(os.path.join(ROOT, src)).read()
+    m = re.search(r'_rows = <List<\(double, double\)>>\[(.*?)\];', txt, re.S)
+    if not m:
+        return ['verify_hatch_rows: _rows not found in %s' % src]
+    rows = [[[float(a), float(b)] for a, b in re.findall(r'\((-?[\d.]+),\s*(-?[\d.]+)\)', blk)]
+            for blk in re.findall(r'\[([^\[\]]*)\]', m.group(1))]
+    return [] if rows == bk['hatch_rows'] else ['verify_hatch_rows: family %s != Dart %s' % (bk['hatch_rows'], rows)]
+
+
+# --- boss-rig-v2: the tilt grid (design 2) -- three independent angles
+def view_basis3(pitch, heading, bank):
+    """Camera right, up and back for the hull turned by heading (about world z, + = prow to screen
+    right) and banked by bank (about the ship's long axis y, + = right side down), seen at pitch."""
+    p = math.radians(pitch)
+    right = Vector((1, 0, 0)); up = Vector((0, math.sin(p), math.cos(p))); back = Vector((0, -math.cos(p), math.sin(p)))
+    Mi = (Matrix.Rotation(math.radians(heading), 3, 'Z') @ Matrix.Rotation(math.radians(bank), 3, 'Y')).transposed()
+    return Mi @ right, Mi @ up, Mi @ back
+
+
+def view_tag3(pitch, heading, bank):
+    return 'p%02d_h%+04d_b%+04d' % (pitch, round(heading * 10), round(bank * 10))
+
+
+def views_v2(g, which='stored'):
+    """(pitch, heading, bank) of views_v2: 'all', 'stored' (mirror-reduced) or 'hero'."""
+    v = g['views_v2']
+    if which == 'hero':
+        return [tuple(v['hero'])]
+    out = [(p, h, b) for p in v['pitch'] for h in v['heading'] for b in v['bank']]
+    if which == 'stored':
+        out = [(p, h, b) for (p, h, b) in out if h > 0 or (h == 0 and b >= 0)]
+    return out
 
 
 def view_tag(pitch, yaw):
