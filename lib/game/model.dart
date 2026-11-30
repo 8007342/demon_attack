@@ -70,6 +70,9 @@ part 'model_weather.dart';
 // --- spear-bearers: the buckler-and-spear hunter, its dive throw ---
 part 'spear_bearers.dart';
 
+/// --- boss-fight-console: how a /console Boss Fight ended.
+enum BossFightResult { won, lost }
+
 enum RunMode {
   title,
   playing,
@@ -374,10 +377,14 @@ class Pickup {
 /// transformation, or its rush shield against the bare gun): a spark at
 /// the impact, presentation only.
 class Deflect {
-  Deflect(this.x, this.y, this.cx, this.cy);
+  Deflect(this.x, this.y, this.cx, this.cy, {this.carrier = false});
 
   /// The impact and the sentinel's centre (the spark flies away from it).
   final double x, y, cx, cy;
+
+  /// --- boss-fight-console: a shot that met an immune part of the carrier
+  /// (the armour band, a shut core door, the hull in the transformation).
+  final bool carrier;
   double age = 0;
   static const life = .28;
 }
@@ -1362,11 +1369,24 @@ class ArcadeModel {
       }
     }
     if ((s.x - b.x).abs() <= CarrierHatches.armourHalfWidth) {
-      deflects.add(Deflect(s.x, row, b.x, row - 30));
+      _carrierImmune(b, s.x, row); // --- boss-fight-console
       _armourMisses.add(levelClock);
       return true;
     }
     return false;
+  }
+
+  // --- boss-fight-console: an immune hit's spark ([Deflect.carrier]) and
+  // its ping (the raw `bossImmune`, at most one per [immunePingGap] s).
+  // Presentation only: neither is read by the simulation.
+  double _immunePingAt = -1;
+  static const immunePingGap = .12;
+
+  void _carrierImmune(Carrier b, double x, double y) {
+    deflects.add(Deflect(x, y, b.x, y - 30, carrier: true));
+    if ((clock - _immunePingAt).abs() < immunePingGap) return;
+    _immunePingAt = clock;
+    events.add(GameEventNames.bossImmune);
   }
 
   /// Hits hatch [i] directly (tests, the /console fast decay).
@@ -1702,6 +1722,8 @@ class ArcadeModel {
   void start({Difficulty difficulty = Difficulty.normal, int? runSeed}) {
     this.difficulty = difficulty;
     consoleDecay = false; // --- console boss launcher (C2)
+    bossFight = false; // --- boss-fight-console
+    bossFightResult = null; // --- boss-fight-console
     _bonusStartRun(runSeed); // --- bonus levels
     visitedSectors.clear(); // --- transition ascent
     _resetSkill(); // --- demon intelligence
@@ -1823,6 +1845,56 @@ class ArcadeModel {
   }
 
   // --- end console start
+
+  // --- boss-fight-console: the /console Boss Fight (openspec/changes/
+  // boss-fight-console). The carrier of [route] closes out of the fog at
+  // once (no loom, no approach), the run has [bossFightLives] lives and is
+  // never ranked, and its end ([bossFightResult]) returns to the console
+  // instead of the travel, the next route or the ending.
+  bool bossFight = false;
+  static const bossFightLives = 20;
+
+  /// How the Boss Fight ended; null while it runs (or for any other run).
+  BossFightResult? bossFightResult;
+
+  /// Starts a Boss Fight: the carrier of run [route] + 1 (zero-based) at
+  /// [difficulty]. [decay] runs the console's fast-forwarded decay;
+  /// [runSeed] picks the set (`BossGrammar.variantFor`).
+  void startBossFight({
+    Difficulty difficulty = Difficulty.normal,
+    int route = 0,
+    bool decay = false,
+    int? runSeed,
+  }) {
+    startAt(
+      difficulty: difficulty,
+      sector: 5,
+      route: route,
+      wave: 1,
+      console: true,
+    );
+    // [runSeed] picks the carrier's set and its seeded script only: the run
+    // draws no bonus plan and no run modifier (the fight is the plain one).
+    bonusRun.seed = runSeed;
+    bossFight = true;
+    lives = bossFightLives;
+    consoleDecay = decay;
+    // The real fight's start: the loom ends, the carrier's wave begins and
+    // it closes (`boss`, `bossRise`, the Close), as when the last launch
+    // wave is cleared.
+    _beginRise();
+  }
+
+  /// The victory scene is over (or skipped): the collapse's end is queued
+  /// as in a real fight, then the run stops ([RunMode.completed], with no
+  /// `completed` event: no campaign end, no score entry).
+  void _bossFightOver() {
+    _bossCollapseEnd();
+    mode = RunMode.completed;
+    bossFightResult = BossFightResult.won;
+    _flowEnd();
+  }
+  // --- end boss-fight-console
 
   /// Compact entrance snapshot. Call when consuming the `checkpoint` event.
   Map<String, dynamic> checkpoint() => {
@@ -3413,6 +3485,8 @@ class ArcadeModel {
       _updateDefeatCelebration(dt);
       if (defeatTimer <= 0) {
         _flowEnd();
+        // --- boss-fight-console: the defeat returns to the console.
+        if (bossFight) bossFightResult = BossFightResult.lost;
         events.add('gameover');
       }
       return;
@@ -3532,6 +3606,8 @@ class ArcadeModel {
           _flowBase = FlowPlan.routSeconds;
           events.add('levelclear');
           if (_skipPending) _finishTravel();
+        } else if (mode == RunMode.victory && bossFight) {
+          _bossFightOver(); // --- boss-fight-console: back to the console
         } else if (mode == RunMode.victory && finalBoss) {
           _bossCollapseEnd(); // --- boss-carrier-wire: the decay events
           mode = RunMode.completed;
@@ -5037,10 +5113,20 @@ class ArcadeModel {
         _coreShotPattern(b, s); // --- carrier-hatches §A7 hints
         if (s.blastRadius > 0) {
           _explodeShot(s);
-        } else {
-          hitBoss(s.x, damage: s.damage);
+        } else if (!hitBoss(s.x, damage: s.damage)) {
+          _carrierImmune(b, s.x, s.y); // --- boss-fight-console: armour
         }
         hit = true;
+      }
+      // --- boss-fight-console: the transformation is immune. Shots still
+      // pass the hull (the rules are unchanged); where one crosses the core
+      // door's row it glances, presentation only.
+      if (!hit &&
+          b != null &&
+          b.chapter == CarrierChapter.transform &&
+          (s.x - b.x).abs() < 78) {
+        final row = b.y + CarrierHatches.core.y;
+        if (s.y <= row && s.y - s.vy / 60 >= row) _carrierImmune(b, s.x, row);
       }
       if (hit) {
         s.y = height + 20;

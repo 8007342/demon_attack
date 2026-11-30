@@ -112,6 +112,11 @@ class BossPainter {
     if (_wreckArt case (final w, _)) 'wreck:${w.image.width}x${w.image.height}',
   ].join(' ');
 
+  // --- boss-fight-console: the debris layer crops the drawn hull (it
+  // clones the image: a composite is disposed when the stage changes).
+  /// The current composite of the [front] (or back) pass, if any.
+  CarrierComposite? composite({bool front = true}) => _composed[front]?.$1;
+
   void _dropMeshes() {
     for (final (c, m) in _composed.values) {
       c.dispose();

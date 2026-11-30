@@ -698,6 +698,12 @@ abstract final class GameEventNames {
 
   /// … and the victory rout that carried the fall is over.
   static const bossCollapseEnd = 'bossCollapseEnd';
+
+  /// --- boss-fight-console: a player shot met an immune part of the
+  /// carrier (the armour band, a shut core door, the transformation). A
+  /// raw event only (the model's `events`): forwarded under this name and
+  /// played as the `bossImmune` ping; at most one per 0.12 s.
+  static const bossImmune = 'bossImmune';
   static const defeat = 'defeat';
 
   /// Celebrations: [fleetIntact] with no player ship lost either, per

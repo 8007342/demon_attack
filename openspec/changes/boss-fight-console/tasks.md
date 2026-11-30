@@ -1,0 +1,24 @@
+# Tasks: boss-fight-console
+
+## 1. Boss Fight run
+- [x] 1.1 `ArcadeModel.startBossFight`: sector 5 via `_beginRise`, 20 lives, unranked, seed picks the set only
+- [x] 1.2 The end: `_bossFightOver` after the victory scene or its skip; `bossFightResult` won / lost
+- [x] 1.3 `ConsoleStart.bossFight`, `BossFightOptions` (set, decay; room for boss-ascent's flag), set seeds
+- [x] 1.4 /console Boss Fight panel (run, set, difficulty, decay, FIGHT, last outcome)
+- [x] 1.5 `ArcadePage`: back to /console at either end, no ending, HUD tag `BOSS FIGHT · NOT RANKED`
+
+## 2. Readability
+- [x] 2.1 `BossReadability` (pure): hatch, core and immune targets per chapter
+- [x] 2.2 `BossCuePainter`: brackets, health ticks, core meter, immune rim; steady when calm
+- [x] 2.3 Immune hits: `Deflect.carrier`, raw `bossImmune` (rate-limited), violet ring, the ping in `demon-audio.js`
+
+## 3. Debris
+- [x] 3.1 `BossDebrisPart` / `BossDebrisCatalogue` / `BossDebrisPlanner` (pure), events → releases
+- [x] 3.2 Catalogue from the live carrier's module rects (`BossDebrisLayer.modulesOf`)
+- [x] 3.3 `BossDebrisLayer`: cloned composite crops, physics, cap, calm look; wired through `GameEvents.listen`
+
+## 4. Tests and gates
+- [x] 4.1 `test/boss_fight_console_test.dart`
+- [x] 4.2 §2 gates
+- [ ] 4.3 Operator playtest on /console (cue colours, debris amount, the return)
+- [ ] 4.4 boss-rig-v2: a layer catalogue replaces the crops
