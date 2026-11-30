@@ -82,3 +82,36 @@ Before component packing (thin layers stored as their bounding boxes) G24 cost 7
 ## Review picks (finish.lua --review appends here)
 | when (UTC) | hull | view | candidate | reason |
 |---|---|---|---|---|
+
+## Lemonade benchmark 1 (2026-11-30, host doris-windows, evaluation only)
+
+Inputs: `work/boss-bench-1` (5bd7fa2b). Results: `work/boss-bench-1-results` (828e00b5,
+`art/bench/boss-bundle-1/results/`), run on the host by the doris-windows session: Radeon 890M iGPU,
+Lemonade sd-cpp Vulkan, Flux-2-Klein-4B, Lemonade's 600 s request cap. Timings are the host's; the gate scores are ours.
+
+| Job | Time |
+|---|---|
+| /images/edits 1024², 3 refs (clay, depth, lineart), n=4 or n=1 | timeout (> 600 s) |
+| 1024², clay only, n=1 | 394 s |
+| 512², clay only, n=1, 8 steps, cfg 1 | 109 s (cold) |
+| 512², 3 refs, full bundle prompt, n=1, warm | 128.7 / 122.9 / 122.0 / 123.1 s (peak 14.6 GB) |
+| RealESRGAN-x4plus 512 → 2048 | 24.2 s |
+| txt2img 512², 4 steps | 48 s |
+
+- `negative_prompt` is ignored (a run without it was byte-identical, sha256 2ddd4d00638d…): dropped from the client.
+- Budget: n=1 per request, sequential, about 2.5 min per finished candidate (512² 3-ref plus ×4).
+
+v2gate, hero view p45_h+000_b+000 (`rigsheet v2place` then `v2gate`, key #00FF00; frame 2820 px wide = ×5.5 of 512):
+
+| Candidate | IoU | bayL / bayR / core (frame px) | Gate |
+|---|---|---|---|
+| carrier1-thorn s2490001 | 0.951 | 1.6 / 3.5 / 5.0 | fail (anchors) |
+| carrier1-thorn s2490002 | 0.976 | 5.4 / 5.1 / 1.9 | fail (anchors) |
+| carrier5-thorn s2490001 | 0.985 | 7.9 / 9.6 / 3.6 | fail (anchors) |
+| carrier5-thorn s2490002 | 0.979 | 4.4 / 8.2 / 7.7 | fail (anchors) |
+
+Silhouette holds without ControlNet (all IoU ≥ 0.95). The ±3 frame-px anchor bar is ±0.5 px at 512², so it is
+unreachable at that resolution. Proposed (operator to choose): restore the functional windows (core, bays) from
+the rig after the matte, or scale the anchor tolerance to the generation resolution. The operator, through
+doris-windows: carrier1 s2490001 "is a really cool ship, I like that one". Nothing ships until the licences in
+`plan/licences-round-3.md` are signed.
