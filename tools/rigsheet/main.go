@@ -32,6 +32,14 @@ package main
 //	                                                 layer family (render.frame + layers): id-pass cells, one page
 //	rigsheet layersheet FAMILY.json RIG OUT.png TITLE  every variant stacked, at display sizes, with its layers
 //	rigsheet layercands FAMILY.json RIG OUT.png TITLE HULL=RAW[,RAW...]...  candidates per hull: raw + stacked cut
+//
+// boss-rig-v2 (v2.go, lemonade.go; OUT = tools/rigkit/layers.py output, driven by tools/rigkit/v2.lua):
+//
+//	rigsheet v2lineart|v2shade|v2manifest|v2budget OUT HULL      lineart, rig-only finish, parts.json, budget
+//	rigsheet v2sheet OUT HULL SHEET.png                          tilt parallax + exploded breakaway layers
+//	rigsheet v2place|v2gate|v2matte OUT HULL VIEW ...            generative candidates: frame, gate, hard matte
+//	rigsheet v2bench OUT HULL DIR SIZE VIEW...                   benchmark bundle for an inference host
+//	rigsheet lemonade probe|generate|edit|upscale|review ...     OpenAI-compatible host client (contract 2490-dalc)
 
 import (
 	"fmt"
@@ -48,6 +56,27 @@ func main() {
 	}
 	a := os.Args[2:]
 	switch os.Args[1] {
+	// --- boss-rig-v2: the layer pipeline (v2.go) and the lemonade client (lemonade.go)
+	case "v2lineart":
+		cmdV2Lineart(a)
+	case "v2shade":
+		cmdV2Shade(a)
+	case "v2matte":
+		cmdV2Matte(a)
+	case "v2gate":
+		cmdV2Gate(a)
+	case "v2manifest":
+		cmdV2Manifest(a)
+	case "v2budget":
+		cmdV2Budget(a)
+	case "v2sheet":
+		cmdV2Sheet(a)
+	case "v2bench":
+		cmdV2Bench(a)
+	case "v2place":
+		cmdV2Place(a)
+	case "lemonade":
+		cmdLemonade(a)
 	case "ctl":
 		r := readRig(a[0], a[1])
 		save(a[4], keyIn(clayHint(r, a[2], a[3]), keyCol))

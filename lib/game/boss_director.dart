@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:ui' show Offset;
 
 import 'arena_camera.dart';
+import 'boss_ascent.dart'; // --- boss-ascent
 import 'carrier_bend.dart';
 import 'carrier_script.dart';
 import 'carrier_wreck.dart';
@@ -206,6 +207,16 @@ class BossDirector {
   /// The fight's climb progress 0..1 ((A − 1) / (Amax − 1)).
   double climb = 0;
 
+  // --- boss-ascent (design §1–§3): the console Boss Fight's climb. With
+  // [ascent] on (and a Boss Fight running), the background camera takes the
+  // ladder's altitude and shrinks the world below; [altitude], the zoom
+  // and the cues keep today's values. Presentation only.
+  bool ascent = false;
+  final ascentState = AscentState();
+  bool get ascending => _ascending;
+  bool _ascending = false;
+  CarrierChapter? _ascentChapter;
+
   void reset() {
     phase = BossPhase.none;
     phaseTime = 0;
@@ -240,6 +251,8 @@ class BossDirector {
     shake = Offset.zero;
     _peaked = false;
     _vxPrev = _ax = 0;
+    ascentState.reset(); // --- boss-ascent
+    _ascentChapter = null;
   }
 
   BossPhase _phaseOf(ArcadeModel m) {
@@ -539,6 +552,7 @@ class BossDirector {
       );
     }
     camera.altitude = altitude;
+    _ascend(m, dt, reduced: reduced); // --- boss-ascent
     // carrier-v3 §6.1: the follow ramps in over the take-off; the horizon
     // sinks as the fight climbs (the ground battle drops lower).
     final follow = !carrier
@@ -558,6 +572,35 @@ class BossDirector {
         ? 0
         : script.camera.horizonDrop * climb + takeoffHorizon * worldPitch;
     _shake(dt, reduced: reduced);
+  }
+
+  // --- boss-ascent -----------------------------------------------------------
+  /// The ascent's step: the background's altitude, shrink and pull, and
+  /// the cloud punch and surge at the transformation's start (visual only:
+  /// no event is queued, so the event log is the same with it off).
+  void _ascend(ArcadeModel m, double dt, {required bool reduced}) {
+    _ascending = ascent && m.bossFight && _carrier;
+    if (!_ascending) {
+      camera
+        ..groundScale = 1
+        ..nadirPull = 0;
+      return;
+    }
+    final c = m.boss;
+    ascentState.update(dt, carrier: c, base: altitude, reduced: reduced);
+    final chapter = c?.chapter;
+    if (chapter == CarrierChapter.transform &&
+        _ascentChapter != CarrierChapter.transform &&
+        !reduced) {
+      punch = 0;
+      _surgeLeft = 1.5;
+    }
+    if (c != null) _ascentChapter = chapter;
+    final a = ascentState;
+    camera
+      ..altitude = math.max(altitude, a.altitude)
+      ..groundScale = a.groundScale
+      ..nadirPull = a.pull;
   }
 
   // --- carrier-v3 -----------------------------------------------------------

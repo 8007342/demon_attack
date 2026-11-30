@@ -494,11 +494,18 @@ class CarrierPresentation {
       final p = d.punch;
       final y = view.top - 140 + (view.height + 280) * p;
       final band = Rect.fromLTRB(view.left, y - 110, view.right, y + 110);
-      _p.shader = ui.Gradient.linear(band.topCenter, band.bottomCenter, [
-        cloud.withValues(alpha: 0),
-        cloudLight.withValues(alpha: .55 * math.sin(math.pi * p)),
-        cloud.withValues(alpha: 0),
-      ]);
+      // --- boss-ascent: three colours need their stops (without them the
+      // gradient threw in paint and the punch's frame was lost).
+      _p.shader = ui.Gradient.linear(
+        band.topCenter,
+        band.bottomCenter,
+        [
+          cloud.withValues(alpha: 0),
+          cloudLight.withValues(alpha: .55 * math.sin(math.pi * p)),
+          cloud.withValues(alpha: 0),
+        ],
+        const [0, .5, 1],
+      );
       c.drawRect(band, _p);
       _p.shader = null;
     }

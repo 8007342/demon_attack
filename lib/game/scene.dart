@@ -15,6 +15,7 @@ import 'weather/wind_layer.dart'; // --- crosswind
 import 'weather/storm_layer.dart'; // --- weather-everywhere
 import 'weather/wind_flap.dart'; // --- weather-everywhere
 import 'wind_flap_atlas.dart'; // --- weather-everywhere
+import 'ascent_deck.dart'; // --- boss-ascent
 import 'attract.dart';
 import 'boss_director.dart';
 import 'ground_atmosphere.dart';
@@ -26,6 +27,7 @@ import 'bonus/levels/wind_kites_atlas.dart'; // --- crosswind
 import 'boss_painter.dart';
 import 'carrier_breakup_painter.dart';
 import 'carrier_hatch_painter.dart';
+import 'boss_fight_painters.dart'; // --- boss-fight-console
 import 'carrier_presentation.dart';
 import 'carrier_script.dart' show CarrierApproachScript;
 import 'dive_shield.dart'; // --- dive-shield-thinning
@@ -83,9 +85,17 @@ class DemonScene extends FlameGame {
   /// boss-grandeur: the boss level's phases, altitude, camera and views.
   late final bossDirector = BossDirector(seed: model.seed);
 
+  /// --- boss-ascent: the climb's cloud deck, sky and hull swap.
+  final ascent = AscentLayer();
+
   /// carrier-v3: the field, the gates and the speed cues.
   final carrierV3 = CarrierPresentation();
   final hatchPainter = CarrierHatchPainter(); // --- carrier-hatches
+  // --- boss-fight-console: the debris that breaks off the carrier (fed
+  // the model's decay events through GameEvents.listen in main.dart) and
+  // the cues on what takes damage now.
+  final bossDebris = BossDebrisLayer();
+  final bossCues = BossCuePainter();
   // --- hatch-emergence: the launched creatures' one-shot emergence.
   final emergence = HatchEmergence();
   final emergencePainter = HatchEmergencePainter();
@@ -257,6 +267,8 @@ class DemonScene extends FlameGame {
     // fixed-step model exactly once (snapFrameDelta), not 0 then 2.
     if (!held) model.update(snapFrameDelta(dt));
     armada.sync(model, images.load, images.clear);
+    // --- boss-ascent: the next form's hull, resident before its swap.
+    ascent.preload(model, armada, bossDirector, images.load, images.clear);
     // --- ground blocks runtime: the current sector's block atlases.
     if (GroundPainter.useBlocks) {
       groundForces.blocks.sync(model, images.load, images.clear);
@@ -384,7 +396,10 @@ class DemonScene extends FlameGame {
   /// altitude (they keep their size as the ground stretches below).
   void advanceBoss(double dt) {
     final b = model.boss;
-    if (b != null && armada.heroReady) armada.assemble(b, model.cycle);
+    // --- boss-ascent: a grown hull is assembled by its own tour's grammar.
+    if (b != null && armada.heroReady) {
+      armada.assemble(b, ascent.route ?? model.cycle);
+    }
     armada.beginFrame(); // carrier-v3: the mesh counters, per frame
     bossDirector.update(
       model,
@@ -393,6 +408,18 @@ class DemonScene extends FlameGame {
       modules: armada.modules,
       carrier: armada.carrier,
     );
+    // --- boss-ascent: the swap under the flash; missiles under the deck.
+    ascent.update(
+      dt,
+      model,
+      armada,
+      bossDirector,
+      images.clear,
+      calm: calmLook || sectors.flyover.reducedMotion,
+    );
+    groundForces.missileDeckT = bossDirector.ascending
+        ? bossDirector.ascentState.missileDeckT
+        : 0;
     bossShadowAltitude = defaultBossShadowAltitude * bossDirector.altitude;
     GroundCamera.spriteAltitude = bossDirector.camera.altitude;
     // carrier-v3 §2: the carrier is drawn bent (rigid under reduced motion);
@@ -406,6 +433,13 @@ class DemonScene extends FlameGame {
     // --- carrier-hatches Part B: the hull's components, cut at install.
     if (armada.carrier && model.level >= 4) breakup.prepare(armada);
     breakup.update(model, bossDirector, reduced: reduced);
+    bossDebris.update(
+      dt,
+      carrier: model.boss ?? model.wreckBoss,
+      route: model.cycle,
+      armada: armada,
+      calm: reduced,
+    ); // --- boss-fight-console
   }
 
   /// Feeds the fog its clock and the flight distance (visual only). The fog
@@ -594,6 +628,8 @@ class DemonScene extends FlameGame {
         ); // --- ground war: on the ground
       }
       if (bgCam) canvas.restore();
+      // --- boss-ascent: the deck below and the high sky, under the fight.
+      if (active && combat && bossDirector.ascending) _ascentDeck(canvas);
       if (active && combat) {
         // Gameplay never draws in the band above the arena.
         canvas.save();
@@ -1418,6 +1454,19 @@ class DemonScene extends FlameGame {
     final b = model.boss;
     if (b != null && !_carrierFrontFirst(b)) _carrierFront(c, b);
     _bossWrecks(c); // --- boss-grandeur: plates, modules, the collapse
+    // --- boss-fight-console: the debris, then the readability cues.
+    bossDebris.paint(c, calm: sectors.flyover.reducedMotion);
+    if (b != null && b.fightReady) {
+      bossCues.paint(
+        c,
+        b,
+        (x, y) =>
+            Offset(b.x, b.y) +
+            (armada.carrier ? armada.bent(x, y) : Offset(x, y)),
+        clock: model.visualClock,
+        calm: sectors.flyover.reducedMotion,
+      );
+    }
     // --- atmosphere: one or two very thin sheets over the arena, creatures
     // and carrier included. Bullets, the player, tells and the HUD are drawn
     // after them: never fogged (research §11).
@@ -1576,10 +1625,30 @@ class DemonScene extends FlameGame {
     return true;
   }
 
+  /// --- boss-ascent: the cloud deck and the sky grade (design §4).
+  void _ascentDeck(Canvas c) {
+    final a = bossDirector.ascentState;
+    ascent.deck.paint(
+      c,
+      camera: bossDirector.camera,
+      progress: a.progress,
+      coverage: a.coverage,
+      grade: a.grade,
+      air: atmosphere.cloud,
+      tileA: atmosphere.tileA,
+      tileB: atmosphere.tileB,
+      time: ascent.time,
+      tier: budget.fogReduced ? PerfTier.lite : perf.tier,
+      seed: model.seed,
+      headroom: headroom,
+    );
+  }
+
   /// The carrier's front pass: the prow, deck, gates and core door.
   void _carrierFront(Canvas c, Carrier b) {
     c.save();
     _carrierArrival(c, b, effects: true);
+    ascent.grow(c, b, bossDirector); // --- boss-ascent
     final rising = _bossRiseBegin(c, b);
     final carrierBank = _carrierBank(b);
     final hullDamage = (1 - b.core / b.coreMax).clamp(0.0, 1.0);
@@ -1696,6 +1765,7 @@ class DemonScene extends FlameGame {
     }
     // The view set carries its own damage stages (S1–S3).
     if (!hero) _damage(c, Offset(b.x, b.y), hullDamage, model.visualClock);
+    ascent.paintSwap(c, b, bossDirector); // --- boss-ascent
     if (rising) c.restore();
     c.restore();
     if (b.fightReady) _carrierInsignia(b);
@@ -1912,6 +1982,7 @@ class DemonScene extends FlameGame {
     if (b == null || !armada.anyReady) return;
     c.save();
     _carrierArrival(c, b);
+    ascent.grow(c, b, bossDirector); // --- boss-ascent
     final arriving = model.presentationMode == RunMode.transition;
     if (armada.heroReady) {
       final rising = _bossRiseBegin(c, b);
@@ -4126,6 +4197,21 @@ class DemonScene extends FlameGame {
       );
       paint.color = const Color(0xFFFFD54F).withValues(alpha: 1 - u);
       c.drawRect(Rect.fromCenter(center: at, width: 3, height: 3), paint);
+      // --- boss-fight-console: an immune carrier hit adds a violet ring
+      // (steady, not growing, with the calm look).
+      if (f.carrier) {
+        final calm = sectors.flyover.reducedMotion;
+        c.drawCircle(
+          at,
+          calm ? 6 : 3 + 10 * u,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.5
+            ..color = BossCuePainter.immune.withValues(
+              alpha: (calm ? .7 : 1) * (1 - u),
+            ),
+        );
+      }
       if (sectors.flyover.reducedMotion || !sparks) continue;
       // Away from the sentinel's centre (a ricochet off its ward).
       final away = math.atan2(f.y - f.cy, f.x - f.cx);

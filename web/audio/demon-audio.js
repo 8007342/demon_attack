@@ -253,6 +253,8 @@
     if (name === 'spearRelease') { noiseBurst(now, .28, .07, 2600); sweep(now, .25, 900, 260, .02, 'triangle'); return true; }
     if (name === 'bucklerClang') { limitVoices('hit'); sweep(now, .18, 520, 380, .035, 'square'); noiseBurst(now, .08, .06, 3800); return true; }
     if (name === 'bucklerOff') { limitVoices('hit'); sweep(now, .22, 600, 300, .04, 'square'); noiseBurst(now + .05, .4, .05, 1400); sweep(now + .12, .45, 300, 90, .015, 'triangle'); return true; }
+    // --- boss-fight-console: a shot on an immune part of the carrier (armour, a shut core door, the transformation): a hard metallic ping.
+    if (name === 'bossImmune') { limitVoices('hit'); sweep(now, .07, 3100, 2300, .02, 'triangle'); sweep(now + .01, .12, 1550, 1250, .012, 'square'); noiseBurst(now, .04, .03, 7200); return true; }
     if (name === 'demonCharged') { sweep(now, .45, 300, 1900, .02, 'square'); noiseBurst(now + .35, .12, .05, 5600); return true; }
     if (name === 'groundExplosion') {
  limitVoices('explosion'); voice({ pitch: 31, velocity: 100, channel: 9, tag: 'explosion' }, now, .3, effects); noiseBurst(now, .7, .16, 1500); return true; }

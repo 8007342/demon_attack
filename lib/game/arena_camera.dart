@@ -86,13 +86,31 @@ class ArenaCamera {
   /// The zoom the camera is easing toward (tests, review).
   double target = 1;
 
+  // --- boss-ascent (design §3): the world below shrinks uniformly by
+  // [groundScale] (both axes), toward the [nadir]: the war's anchor row
+  // ([warRow], as stretched by the altitude) is pulled under the fight by
+  // [nadirPull] and the background scaled about it, after the altitude and
+  // the follow (so the follow's pan shrinks with it) and before the
+  // horizon drop. 1 and 0: today's matrix.
+  double groundScale = 1, nadirPull = 0;
+  static const nadir = Offset(180, 340);
+  static const warRow = 300.0;
+
   bool get identity =>
-      zoom == 1 && fx == 0 && fy == 0 && altitude == 1 && followStrength == 0 &&
-      horizonDrop == 0;
+      zoom == 1 &&
+      fx == 0 &&
+      fy == 0 &&
+      altitude == 1 &&
+      followStrength == 0 &&
+      horizonDrop == 0 &&
+      groundScale == 1 &&
+      nadirPull == 0;
 
   void reset() {
     zoom = target = altitude = 1;
     fx = fy = followStrength = horizonDrop = 0;
+    groundScale = 1;
+    nadirPull = 0;
     carrierFloor = carrierMinZoom;
   }
 
@@ -231,8 +249,22 @@ class ArenaCamera {
     final w0y = w0 - dwdy * h; // weight at y = 0
     // x' = kx·x + kx·px·(w0y + dwdy·y) + 180(1 − kx)
     // y' = a·y + h(1 − a) + py·(w0y + dwdy·y)
-    final xx = kx, xy = kx * px * dwdy, xt = kx * px * w0y + 180 * (1 - kx);
-    final yy = a + py * dwdy, yt = h * (1 - a) + py * w0y + horizonDrop;
+    var xx = kx, xy = kx * px * dwdy, xt = kx * px * w0y + 180 * (1 - kx);
+    var yy = a + py * dwdy, yt = h * (1 - a) + py * w0y;
+    // --- boss-ascent: p'' = q + g·(p' − c), c the war's anchor as the
+    // altitude stretches it (no follow: its pan is scaled), q pulled from c
+    // toward the nadir.
+    final g = groundScale;
+    if (g != 1 || nadirPull != 0) {
+      final cy = h + a * (warRow - h);
+      final qx = 180.0, qy = cy + (nadir.dy - cy) * nadirPull;
+      xx *= g;
+      xy *= g;
+      xt = qx + g * (xt - 180);
+      yy *= g;
+      yt = qy + g * (yt - cy);
+    }
+    yt += horizonDrop;
     return Float64List.fromList([
       xx, 0, 0, 0, //
       xy, yy, 0, 0,

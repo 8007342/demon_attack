@@ -241,6 +241,11 @@ extension ArcadeFlow on ArcadeModel {
   /// Returns false when there is nothing to skip.
   bool _skipTransition() {
     final phase = mode;
+    // --- boss-fight-console: a skipped victory ends the Boss Fight.
+    if (bossFight && phase == RunMode.victory) {
+      _bossFightOver();
+      return true;
+    }
     if (phase == RunMode.salvage) {
       _skipPending = true;
       return true;

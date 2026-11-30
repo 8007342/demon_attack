@@ -7274,6 +7274,50 @@
       "notes": "module loss: the first detach group breaks off"
     }
   },
+  "views_v2": {
+    "notes": "boss-rig-v2 design 2: the tilt grid. Three independent angles that span the carrier-v3 runtime bend (heading lean <= 3, bank <= 2.5, pitch <= 2 deg): pitch = camera elevation, heading = hull turn about world up (+ turns the prow to screen right), bank = roll about the ship's long axis (+ = right side down, into a right turn). (p, -h, -b) is the x-mirror of (p, h, b), so only h > 0, or h = 0 and b >= 0, is stored (L/R ids swap on the mirror). The hero view stores every breakaway layer; the other views store only the thin layers (spikes, thorns, crystals, webs) whose parallax the mesh bend cannot fake, while the body bends at runtime. tools/rigkit/layers.py, tools/rigsheet v2*.",
+    "pitch": [43, 45, 47], "heading": [-3, 0, 3], "bank": [-2.5, 0, 2.5],
+    "hero": [45, 0, 0], "render_scale": 1.5, "store": {"hero": "all", "tilt": "thin"}, "tilt_density": 0.5,
+    "grid_notes": "G15: 3 pitches x 3 headings x 3 banks = 27 views, 15 stored, the tilt layers at half their texel class. Measured on the rig-only finish: 13.51 MB (carrier5-thorn) and 9.05 MB (carrier1-thorn) resident against the 16 MB bound. The measured alternatives (G24 with 1.5 deg heading steps, G8 at pitch 45 only; tilt densities 1.0, 0.75, 0.5) are in plan/render-runs/boss-rig-v2.md. The runtime crossfades the two nearest stored views on each axis."
+  },
+  "breakaway": {
+    "notes": "boss-rig-v2 design 1: fracture groups and the damage stage that releases each (manifest demon-attack.boss-parts/v1, docs in openspec/changes/boss-rig-v2/design.md section 1). Every instance yields up to three groups: <inst> (the body), <inst>.armour (prims whose material is in armour_tags: what S2 sheds) and <inst>.spikes (thin prims: thin_types, or arrays of them, minus not_thin). A thin-only module is its own body. Inside a thin group every mesh island (one array element) is a debris component with its own root, axis and length (carrier_breakup.dart BreakupComponent). Release: runtime slots are drawn by the hatch and gate painters, never shed; core slots go at the collapse; armour by mount; bodies by detach rank; a dorsal group of a hatch_slots slot whose hero-view root lies within hatch_reach of an upper hatch row (hatch_rows = CarrierHatches._rows, verified by rig.py --check) goes with that tier; spikes one stage before their body, but not before armour:1 unless the body goes earlier. seq orders releases inside one stage (lower first). A hull with fewer hatch tiers than n releases hatch:n parts at its last tier.",
+    "stages": ["shield", "hatch:1", "hatch:2", "hatch:3", "hatch:4", "armour:1", "armour:2", "armour:3", "collapse"],
+    "armour_tags": ["plate", "shard", "scale"],
+    "thin_types": ["horn", "web", "shard"],
+    "not_thin": {"carapace": ["prong", "prong_ridge", "v_keel", "keel"], "wing": ["arm", "arm_sinew", "root"], "prow": ["gunthorn", "gunthorn2"], "tendril": ["tendril"]},
+    "runtime": ["hatch", "gate"],
+    "core": ["carapace", "prow"],
+    "armour_by_mount": {"dorsal": "armour:1", "lateral": "armour:2", "bow": "armour:2", "ventral": "armour:3", "stern": "armour:3"},
+    "body_by_detach": {"1": "armour:2", "2": "armour:1", "3": "collapse", "4": "armour:3", "5": "collapse", "6": "armour:2", "7": "armour:3", "8": "armour:3", "9": "collapse"},
+    "hatch_slots": ["spines", "emitter", "blister", "crown", "sac"],
+    "hatch_reach": 90,
+    "hatch_rows": [[[-150, 72], [-70, 92]], [[-150, 72], [-70, 92]], [[-165, 70], [-110, 96], [-55, 80]], [[-165, 70], [-110, 96], [-55, 80]], [[-170, 68], [-125, 96], [-80, 84], [-35, 62]]],
+    "verify_hatch_rows": "lib/game/carrier_hatches.dart"
+  },
+  "growth": {
+    "notes": "boss-rig-v2 design 4 (R8 item 4: extendable per run, more cannons, spikes, barriers; composable sets). Tour t > base tour starts from the base hull and adds the first (t - base tour) fills in order (a mirrored slot adds an L/R pair); a fill may also swap set picks from that tour on. Extent grows by extent_step per tour up to max_extent; the envelope, visible rect and texel classes stay the base hull's, so a larger hull spills further off-screen and its resident bytes stay bounded by the envelope (measured by rigsheet v2budget). rig.py --check expands and validates every growth tour: instance count and caps, sockets right of the centreline, mirror symmetry of the vertex cloud, and the anchor gate with the functional windows unobstructed.",
+    "base": "carrier5-thorn", "extent_step": 0.03, "max_extent": 1.38, "max_instances": 40,
+    "title": "Thornwake {ordinal} Hive-Crown",
+    "fills": [
+      {"slot": "emitter", "suffix": "aft", "offset": [-20, 300, 0]},
+      {"slot": "blister", "suffix": "stern", "offset": [10, 470, 0], "sets": {"spines": "crown"}},
+      {"slot": "barrier", "suffix": "aft", "offset": [-80, 200, 0], "sets": {"barrier": "palisade"}}
+    ]
+  },
+  "finish": {
+    "notes": "boss-rig-v2 design 5: the backend-neutral finish stage (tools/rigkit/finish.lua). In: per view the control passes (comp_nd = normal xy + depth, comp_mat = material and group ids, lineart, comp_clay), the prompt (prompts.hero + the hull's set prompt), negative, seed and the material ramps. Out: one RGBA per view and layer, cut from the finished view by the group mask (the projection bake with the id mask as the hard matte: silhouette fidelity belongs to the pipeline, not the model), gated by IoU >= gate.iou of the model's own silhouette against the mat alpha and the functional anchors within gate.anchor_px.",
+    "backends": ["rig-only", "comfy-gpu", "lemonade"], "auto_order": ["lemonade", "comfy-gpu", "rig-only"],
+    "light": [-0.42, 0.58, 0.70], "rim": 0.35, "ink": "#07050C",
+    "ramp_of": {"chitin": "chitin", "plate": "chitin", "scale": "chitin", "sinew": "sinew", "bone": "bone", "membrane": "membrane", "crystal": "crystal", "shard": "crystal", "ember": "ember", "dark": "ink"},
+    "glow": ["crystal", "shard", "ember"],
+    "lemonade": {"base": "http://127.0.0.1:13305/api/v1", "base_env": "LEMONADE_BASE_URL", "edit_model": "Qwen-Image-2.1-Turbo-INT8", "image_model": "Flux-2-Klein-4B",
+                 "upscale_model": "RealESRGAN-x4plus", "review_model": "qwen3.6-moe-35b-a3b-FLM", "review_model_light": "qwen3.5-9b-FLM",
+                 "size": "1024x1024", "steps": 8, "cfg_scale": 1.0, "n": 4, "refs": ["clay", "depth", "lineart"],
+                 "status": "pending host contract 2490-dalc (Tillandsias #1775, #1784); the client is fixture-tested only"},
+    "comfy": {"workflow": "art/workflows/sprites/carrier-hero-qwen.json", "fast": "art/workflows/sprites/carrier-hero-qwen-fast.json", "refine": "art/workflows/sprites/carrier-refine-qwen.json"},
+    "gate": {"iou": 0.95, "anchor_px": 3}
+  },
   "budget": {
     "mb": 16.0,
     "page": [

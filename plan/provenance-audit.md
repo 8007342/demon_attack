@@ -397,3 +397,15 @@ snippets seen are cited inline in the research doc as unread.
 | <a id="bt-comp"></a>bt-comp | Bass compression starts near 4:1, with an attack that keeps the pick and a 100-300 ms release | Nail The Mix and iZotope reset |
 | <a id="bt-guitar-slot"></a>bt-guitar-slot | Against distorted guitars the bass carries below about 100 Hz, its grit at 0.7-2 kHz backs them, guitar definition sits at 1.5-2.5 kHz, and a distorted bass is low-passed at 5-8 kHz | Nail The Mix and Violet Recording reset |
 | <a id="bt-lr4-sum"></a>bt-lr4-sum | A Linkwitz-Riley 4th-order crossover (two Butterworth sections per side) sums to an all-pass with a flat magnitude | Wikipedia and Rane reset; measured flat in our renderer (`test-worker/bass-tone.test.mjs`) |
+
+## Part BA: the boss ascent (`boss-ascent`, added 2026-11-30)
+Our own engineering choices in `plan/boss-ascent-research.md` and `openspec/changes/boss-ascent/design.md`. The forge
+proxy reset every reference site tried for multi-form bosses and rising cameras (Wikipedia, StrategyWiki, the Cuphead
+wikis, TV Tropes, Game Developer, parallelrealities.co.uk); nothing was routed around it. Each claim is checked by the
+test or sheet named once the change is implemented.
+
+| ID | Where | Claim | Status | Check |
+|---|---|---|---|---|
+| <a id="BA-1"></a>BA-1 | research §6.1, design §2 | The ascent ladder: stage altitudes 2.4 / 3.4 / 4.6 / 6.0, ground scale `s = (A₀/A)^0.8` about the nadir (180, 340), deck coverage 0.45–0.9, sky grade 0.3–0.9 | UNSOURCED | `test/boss_ascent_test.dart`; `art/contact/boss-ascent-*.png` |
+| <a id="BA-2"></a>BA-2 | research §5.2, design §3 | The growth swap (the next larger hull of the same set, covered by the shed burst, a flash and a 0.6 s crossfade) reads as a transformation | UNSOURCED | operator review of the prototype clip |
+| <a id="BA-3"></a>BA-3 | research §5.4, §8, design §5 | Per-form breathers of about 2.5 s; two hulls resident (≈ 30 MB) during a swap is acceptable on phones with preloading | UNSOURCED | `test/boss_endurance_test.dart` re-baseline; the phone-performance governor's tier log |

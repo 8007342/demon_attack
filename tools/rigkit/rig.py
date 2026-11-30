@@ -83,7 +83,7 @@ def verify_gates(g):
 
 
 def run_check(g, hulls):
-    errs = verify_dart(g) + verify_gates(g)
+    errs = verify_dart(g) + verify_gates(g) + K.check_growth(g) + K.verify_hatch_rows(g)
     m = g.get('render', {}).get('margin', 6)
     for hull in hulls:  # carrier-v3 §2.4: drawVertices does not anti-alias; the silhouette comes from alpha
         lo = min(g['hulls'][hull]['texel'].values()) * g.get('budget', {}).get('stage_scale', 1.0)
@@ -119,6 +119,39 @@ def run_check(g, hulls):
         for (p, y) in K.all_views(g, 'stored'):  # carrier-v3: one stored view, bent at runtime
             _, fails = K.gate_view(g, objs, K.view_basis(g, p, y), sc)
             errs += ['%s %s: %s' % (hull, K.view_tag(p, y), f) for f in fails]
+        # --- boss-rig-v2: breakaway groups cover every prim once, with a known release stage
+        if g.get('breakaway'):
+            st = g['breakaway']['stages']; seen = {}
+            for gr in K.fracture_groups(g, hull):
+                if gr['release'] not in st:
+                    errs.append('%s %s: release %r not a stage' % (hull, gr['id'], gr['release']))
+                for pn in gr['prims']:
+                    seen.setdefault((gr['inst'], pn), []).append(gr['id'])
+            for iid, lst in objs.items():
+                if iid.split('_')[0].rstrip('LR') in g['breakaway']['runtime'] or \
+                        next(i for i in insts if i['id'] == iid)['slot'] in g['breakaway']['runtime']:
+                    continue
+                for ob in lst:
+                    k = (iid, ob['prim'][:-2] if ob['prim'].endswith('.m') else ob['prim'])
+                    if len(seen.get(k, [])) != 1:
+                        errs.append('%s: prim %s.%s in %d groups' % (hull, k[0], k[1], len(seen.get(k, []))))
+        # --- boss-rig-v2: in the tilt views only the thin layers are stored (the body is the hero
+        # view, bent at runtime with the windows pinned), so a window fails only when a thin layer
+        # covers it; the projected drift is reported for the bend's tuning
+        if g.get('views_v2') and g.get('breakaway'):
+            thin = {'%s.%s' % (gr['inst'], pn) for gr in K.fracture_groups(g, hull) if gr['thin'] for pn in gr['prims']}
+            worst = 0.0
+            for v3 in K.views_v2(g, 'stored'):
+                res, _ = K.gate_view(g, objs, K.view_basis3(*v3), sc)
+                for name, r in res.items():
+                    if not isinstance(r, dict) or 'err' not in r:
+                        continue
+                    worst = max(worst, r['err']); hit = r.get('hit') or ''
+                    hit = hit[:-2] if hit.endswith('.m') else hit
+                    if hit in thin:
+                        errs.append('%s %s: %s covered by thin layer %s' % (hull, K.view_tag3(*v3), name, hit))
+            print('%-22s v2 grid: %d stored views, windows clear of thin layers, worst drift %.2f units (pinned by the bend)'
+                  % (hull, len(K.views_v2(g, 'stored')), worst))
         print('%-22s instances %2d  verts %7d  %.1f s' % (hull, len(insts), nv, time.time() - t0), flush=True)
     return errs
 
