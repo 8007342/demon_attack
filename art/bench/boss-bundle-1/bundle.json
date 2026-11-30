@@ -1,0 +1,21 @@
+{
+  "schema": "demon-attack.boss-bench-index/v1",
+  "notes": "boss-rig-v2 benchmark bundle 1 for the inference host (contract 2490-dalc). Three views: carrier1-thorn hero (45/0/0) and tilted (pitch 45, heading +3, bank +2.5), carrier5-thorn hero. Each sub-bundle has clay, depth, lineart and id at 1024 x 1024 and its own bundle.json (prompt, negative prompt, seed, palette ramps, anchors in px, gate). Produced by tools/rigsheet v2bench on branch work/boss-rig-v2; design: openspec/changes/boss-rig-v2/design.md section 6.",
+  "bundles": [
+    {
+      "hull": "carrier1-thorn",
+      "dir": "carrier1-thorn",
+      "views": [
+        "p45_h+000_b+000",
+        "p45_h+030_b+025"
+      ]
+    },
+    {
+      "hull": "carrier5-thorn",
+      "dir": "carrier5-thorn",
+      "views": [
+        "p45_h+000_b+000"
+      ]
+    }
+  ]
+}

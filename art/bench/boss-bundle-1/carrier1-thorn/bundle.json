@@ -1,0 +1,216 @@
+{
+ "background": "#00FF00 key in clay; white in lineart; black in depth and id",
+ "family": "art/families/alien-carriers.json",
+ "gate": {
+  "anchor_px": 3,
+  "iou": 0.95
+ },
+ "hull": "carrier1-thorn",
+ "lemonade": {
+  "base": "http://127.0.0.1:13305/api/v1",
+  "base_env": "LEMONADE_BASE_URL",
+  "cfg_scale": 1,
+  "edit_model": "Qwen-Image-2.1-Turbo-INT8",
+  "image_model": "Flux-2-Klein-4B",
+  "n": 4,
+  "refs": [
+   "clay",
+   "depth",
+   "lineart"
+  ],
+  "review_model": "qwen3.6-moe-35b-a3b-FLM",
+  "review_model_light": "qwen3.5-9b-FLM",
+  "size": "1024x1024",
+  "status": "pending host contract 2490-dalc (Tillandsias #1775, #1784); the client is fixture-tested only",
+  "steps": 8,
+  "upscale_model": "RealESRGAN-x4plus"
+ },
+ "negative_prompt": "text, letters, watermark, logo, signature, ui, frame, border, blurry, photo, multiple views, grid, sky, ground, landscape, checkerboard, shadow, face, eyes, mouth, teeth, skull, rivets, metal panels, windows, machinery, pipes, metal cannon barrels, studs, buttons, glossy plastic, toy, cyan, teal, blue glow, human, cartoon, cute, glow inside openings, light inside hangar, fangs, jaw, grin, eye sockets, pebbles, beak",
+ "notes": "boss-rig-v2 benchmark bundle 1 (openspec/changes/boss-rig-v2/design.md section 6): per view the clay (Workbench, on the key green), depth (1 = near, white), lineart (black on white) and id (flat material colours; R = material code, G = part index + 1) at 1024 x 1024, the hull letterboxed. Job: an edit/image model repaints the clay from these references; the pipeline hard-mattes the result with the id alpha and gates IoU \u003e= 0.95 against it and the core and bay windows within 3 px.",
+ "palette": {
+  "bone": [
+   "#3E3228",
+   "#8A7658",
+   "#CDBB92",
+   "#F4E8C8"
+  ],
+  "chitin": [
+   "#0E0B14",
+   "#1A1422",
+   "#2A2236",
+   "#3E3150",
+   "#56456C",
+   "#72608A",
+   "#9484A8"
+  ],
+  "crystal": [
+   "#2A0E4A",
+   "#4E1E86",
+   "#7A38C8",
+   "#A868F0",
+   "#D8B0FF",
+   "#F4E6FF"
+  ],
+  "dark": [
+   "#07050C"
+  ],
+  "ember": [
+   "#3A0A0C",
+   "#7A1410",
+   "#B8260F",
+   "#E8501A",
+   "#FF8A2A",
+   "#FFC85A",
+   "#FFF0B8"
+  ],
+  "membrane": [
+   "#1A0A12",
+   "#2E1220",
+   "#4A1C30",
+   "#6E2A44"
+  ],
+  "plate": [
+   "#0E0B14",
+   "#1A1422",
+   "#2A2236",
+   "#3E3150",
+   "#56456C",
+   "#72608A",
+   "#9484A8"
+  ],
+  "scale": [
+   "#0E0B14",
+   "#1A1422",
+   "#2A2236",
+   "#3E3150",
+   "#56456C",
+   "#72608A",
+   "#9484A8"
+  ],
+  "shard": [
+   "#2A0E4A",
+   "#4E1E86",
+   "#7A38C8",
+   "#A868F0",
+   "#D8B0FF",
+   "#F4E6FF"
+  ],
+  "sinew": [
+   "#3A0E16",
+   "#5A1E2A",
+   "#8A2E30"
+  ]
+ },
+ "prompt": "Repaint this grey clay model as a finished, highly detailed painted game sprite of a colossal alien bio-organic carrier warship seen from above and in front, in the style of a high-resolution sci-fi capital ship concept painting. Materials: dark violet-black chitin carapace in overlapping organic scales and long armour strakes, satin and weathered like old horn, never glossy, with dusky violet highlights on the edges, ivory bone spines, ribs and thorns, dark wine-red membranes stretched between ribs, glowing violet psionic crystal growths where the clay is violet, small hot ember-orange glowing organic gun ports where the clay is orange. The weapons are grown bone thorns and glowing pores, not machinery. Only the three black rectangles are openings: deep black empty hangar mouths; everything around them is solid armoured chitin. Organic, alien, ancient and menacing, enormous scale with dense fine detail, no metal panels, no windows. Keep the outline, every shape, the pose and the viewing angle exactly. Solid flat green background (#00FF00), no checkerboard, no shadow. The armour is jagged and thorny, bristling with racks of bone thorn blades and long armour strakes.",
+ "schema": "demon-attack.boss-bench/v1",
+ "seed": 2490001,
+ "size": [
+  1024,
+  1024
+ ],
+ "title": "Thornwake Carrier (thorn set)",
+ "views": [
+  {
+   "view": "p45_h+000_b+000",
+   "pitch": 45,
+   "heading": 0,
+   "bank": 0,
+   "files": {
+    "clay": "p45_h+000_b+000_clay.png",
+    "depth": "p45_h+000_b+000_depth.png",
+    "id": "p45_h+000_b+000_id.png",
+    "lineart": "p45_h+000_b+000_lineart.png"
+   },
+   "anchors_px": {
+    "bayL": [
+     458.5,
+     707.9
+    ],
+    "bayR": [
+     565.5,
+     707.9
+    ],
+    "core": [
+     512,
+     712.5
+    ],
+    "gate_bayL": [
+     458.5,
+     707.9
+    ],
+    "gate_bayR": [
+     565.5,
+     707.9
+    ],
+    "gate_prongL": [
+     337.5,
+     744
+    ],
+    "gate_prongR": [
+     686.5,
+     744
+    ],
+    "turretL": [
+     479.4,
+     725.3
+    ],
+    "turretR": [
+     544.6,
+     725.3
+    ]
+   },
+   "render_px_to_bundle_px": 0.387879
+  },
+  {
+   "view": "p45_h+030_b+025",
+   "pitch": 45,
+   "heading": 3,
+   "bank": 2.5,
+   "files": {
+    "clay": "p45_h+030_b+025_clay.png",
+    "depth": "p45_h+030_b+025_depth.png",
+    "id": "p45_h+030_b+025_id.png",
+    "lineart": "p45_h+030_b+025_lineart.png"
+   },
+   "anchors_px": {
+    "bayL": [
+     458.8,
+     708.2
+    ],
+    "bayR": [
+     565.6,
+     707.6
+    ],
+    "core": [
+     512.2,
+     712.5
+    ],
+    "gate_bayL": [
+     458.8,
+     708.2
+    ],
+    "gate_bayR": [
+     565.6,
+     707.6
+    ],
+    "gate_prongL": [
+     338.5,
+     745
+    ],
+    "gate_prongR": [
+     686.8,
+     742.9
+    ],
+    "turretL": [
+     480,
+     725.5
+    ],
+    "turretR": [
+     545.1,
+     725.1
+    ]
+   },
+   "render_px_to_bundle_px": 0.387879
+  }
+ ]
+}
