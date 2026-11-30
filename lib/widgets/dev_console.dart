@@ -170,13 +170,23 @@ class ConsoleStart {
 /// here, read in [ConsoleStart.applyTo].
 @immutable
 class BossFightOptions {
-  const BossFightOptions({this.set = 0, this.decay = false});
+  const BossFightOptions({
+    this.set = 0,
+    this.decay = false,
+    this.ascent = false,
+  });
 
   /// Index into [setsOf] (the run's live carriers; run 1 has three).
   final int set;
 
   /// The console's fast-forwarded decay (one step every 2.5 s).
   final bool decay;
+
+  /// --- boss-ascent: the climb prototype (presentation only: the camera
+  /// climbs through the transformation, the world below shrinks under a
+  /// cloud deck and the hull grows into the next of its set). The page
+  /// hands it to the scene's `BossDirector.ascent`; the model never sees it.
+  final bool ascent;
 
   /// The live carrier hulls of run [route] (zero-based): its baked set
   /// combinations that are packed (`art/families/alien-carriers.json`).
@@ -285,6 +295,7 @@ class _DevConsolePageState extends State<DevConsolePage> {
   /// --- boss-fight-console: the set of the run's carrier, the decay.
   int fightSet = 0;
   bool fightDecay = false;
+  bool fightAscent = false; // --- boss-ascent
   String? get _bonusId =>
       bonus == 0 || sector == 5 ? null : bonusLevels[bonus - 1].id;
 
@@ -526,7 +537,11 @@ class _DevConsolePageState extends State<DevConsolePage> {
     final start = ConsoleStart.bossFight(
       difficulty: difficulty,
       route: route,
-      options: BossFightOptions(set: set, decay: fightDecay),
+      options: BossFightOptions(
+        set: set,
+        decay: fightDecay,
+        ascent: fightAscent,
+      ),
     );
     return Container(
       key: const ValueKey('console-fight-panel'),
@@ -579,6 +594,15 @@ class _DevConsolePageState extends State<DevConsolePage> {
             ['REAL FIGHT', 'FAST DECAY'],
             fightDecay ? 1 : 0,
             (i) => setState(() => fightDecay = i == 1),
+          ),
+          // --- boss-ascent: the climb prototype.
+          const SizedBox(height: 14),
+          _heading('ASCENT'),
+          _choices(
+            'fight-ascent',
+            ['LEVEL FLIGHT', 'CLIMB (PROTOTYPE)'],
+            fightAscent ? 1 : 0,
+            (i) => setState(() => fightAscent = i == 1),
           ),
           const SizedBox(height: 8),
           _label(BossFightOptions.hullOf(route, set), _faint, 8),
