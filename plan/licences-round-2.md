@@ -8,7 +8,7 @@ This file answers that question. It lists every licence that the planned pipelin
 accepted yet: the voice stack, the music stack (ACE-Step and the #1103 extras), the CC0 sample libraries, and the image
 models the committed workflows load. It also covers the second round of sample pins that fill the score's coverage
 gaps (§5). It records what the texts say. It is not legal advice, and it approves nothing: the operator signs on the
-host. Round 1 is `plan/licences-to-sign.md`.
+host. Round 1 is `plan/licences-to-sign.md`; round 3 (the host's local image models) is `plan/licences-round-3.md`.
 
 **Already accepted on `main`** (PRs #4–#7, `licences/acknowledgements/`): Fish Audio Research License (S2-Pro), Boson
 Higgs Audio 2 Community, Meta Llama 3 Community and its Acceptable Use Policy (bundled with Higgs), and the Demucs

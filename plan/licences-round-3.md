@@ -1,0 +1,337 @@
+# Licences, round 3: the host's local image models (2026-11-30)
+
+The host now offers local image models to the boss-art pipeline through Lemonade Server (Tillandsias inference
+contract 2490-dalc, #1784). This file records the licence of every part each model loads: the main model, the text
+encoder and the VAE. It covers four models Lemonade has installed and one it only proposes (Flux-2-Klein-9B, not
+downloaded). It records what the texts say. It is not legal advice and it approves nothing. Nobody accepts a licence on
+the operator's behalf; only the operator signs (`licences/acknowledgements/`, none is added here).
+
+**Why a sibling file.** Round 1 (`plan/licences-to-sign.md`, voice stack) and round 2 (`plan/licences-round-2.md`,
+pipelines and samples) each live in their own file and point to each other. This is the third round, so it follows
+round 2's pattern instead of growing round 1.
+
+**Method** (as rounds 1 and 2).
+- Every text was fetched raw through the forge proxy on 2026-11-30 between 19:03:47 and 19:08:53 UTC with
+  `curl -sS -L <URL>`, at a pinned Hugging Face revision (`/raw/<rev>/` or `/resolve/<rev>/`, revision from
+  `https://huggingface.co/api/models/<repo>`, field `sha`) or a GitHub commit (`git ls-remote`). Each was hashed with
+  `sha256sum` over the exact bytes received.
+- Which file a repo really holds comes from the same API with `?blobs=true` (field `lfs.sha256`, the sha256 of the
+  weight file itself). No weights were downloaded.
+- **Hash check against the lead's earlier fetches:** all five match (Qwen research `8dc973f0…`, Krea PDF `b82a2805…`,
+  Real-ESRGAN `110e4f4c…`, FLUX.2-klein-4B `ca02bc51…`, FLUX Non-Commercial v2.1 `468d9f43…`). No text changed.
+- If a later fetch hashes differently, the text changed: re-read it before signing.
+
+**The rules these verdicts apply** (quoted from the repo, not restated):
+- `plan/licences-round-2.md` line 21 (coordinator format, 2026-11-17): "Anything gated or research-only is OUT,
+  because nobody clicks through." Line 42: "**OUT** means gated, non-commercial or research-only, or unreadable
+  through the proxy."
+- `plan/asset-pipeline/licence-review.md` line 15, the operator's allowlist of licence ids: "`apache-2.0`, `mit`,
+  `bsd-2-clause`, `bsd-3-clause`, `creativeml-openrail-m`, `openrail++`".
+- `plan/voice-stack-research.md` §10.4 item 2 (line 404; operator, 2026-11-16): "**Non-commercial with a credit line is
+  acceptable**: the game is free and open source, and the credits page lists every model and licence." Item 4:
+  "Restricted licences are signed through `/accept-licence`, project by project; Apache-2.0 and MIT need no
+  signature."
+
+## 1. Summary
+
+Verdicts: **allowed** (the text permits it and our rules admit the licence id), **blocked** (the text or our rules
+forbid it), **OPERATOR DECIDES** (the text leaves a question only the operator can settle; nothing is used until they
+do). "Benchmark" means rendering on the host to compare models, with no output shipped or committed as art.
+
+| Model | Part | Repo:file (as Lemonade loads it) | Licence | sha256 of the licence text | Benchmark use | Shipped-art use | Attribution / notice needed |
+|---|---|---|---|---|---|---|---|
+| Qwen-Image-2.1-Turbo-INT8 | main | `Comfy-Org/Qwen-Image-2.1`:`diffusion_models/qwen_image_2.1_turbo_int8_convrot.safetensors` (upstream `Qwen/Qwen-Image-2.1-Turbo`) | Qwen Research License (2026-09-20), `qwen-research` | `8dc973f024ff95966bea25866efa443fd16776dcb1001e681e3d467ea572b28d` | allowed by the text ("evaluation"), after the operator accepts it | **blocked** (research/evaluation only; round-2 rule) | None for outputs. "Notice" line only if we redistribute weights (§3.c); "Built with Qwen" only if we train a model on outputs (§4.b) |
+| | text encoder | `Comfy-Org/Qwen-Image-2.1`:`text_encoders/qwen3vl_8b_int8_convrot.safetensors` | `qwen-research` (the repo's tag; see §2.1) | same text | as main | **blocked** with the main model | as main |
+| | VAE | `Comfy-Org/Qwen-Image-2.1`:`vae/qwen_image_2.1_vae_bf16.safetensors` | `qwen-research` | same text | as main | **blocked** with the main model | as main |
+| Krea-2-Turbo | main | `Comfy-Org/Krea-2`:`diffusion_models/krea2_turbo_bf16.safetensors` (= `krea/Krea-2-Turbo`:`turbo.safetensors`, same LFS sha256) | Krea 2 Community License v.1 (2026-06-22), `krea-2-community-license` | PDF `b82a2805162bde714a4eb27b9063c4fc3345d08a30be055134a6160e5430ba74`; publisher's plain text `7cd975008d1b944452d1fca9e9a6099e5cd4c46d36fdc283c7691da9307fc29e` | OPERATOR DECIDES: the text allows it, but it is use-restricted (needs a signature), §4.2 requires content filtering, the upstream repo is gated, and the incorporated Acceptable Use Policy is unread | OPERATOR DECIDES (§2.2) | No credit line required for outputs. Copy of the Agreement + "Notice" file only if we distribute the model "or a product or service … that contains any of them" (§3.1) |
+| | text encoder | `Comfy-Org/Krea-2`:`text_encoders/qwen3vl_4b_bf16.safetensors` | `krea-2-community-license` (the repo's tag; see §2.2) | same | as main | as main | as main |
+| | VAE | `Comfy-Org/Krea-2`:`vae/qwen_image_vae.safetensors` | the Krea repo tags it `krea-2-community-license`, but the file is byte-identical to the Qwen-Image VAE (`apache-2.0`) | Krea, as above; Qwen-Image card `c70f9851b364e5d6209305d6f07e065086126132ecc24805c652de45d3d92ca8` | allowed (as the Apache file) | allowed (as the Apache file), but only used with the Krea main model | "Qwen-Image VAE / Qwen · Apache-2.0" if credited separately |
+| RealESRGAN-x4plus | upscaler (one file) | `amd/realesrgan-x4plus`:`RealESRGAN_x4plus.pth` (1:1 mirror of `xinntao/Real-ESRGAN` v0.1.0) | BSD-3-Clause | `110e4f4c8a8d52cda42839a978bc38f19a9260a648cbf6d41520f2d173b603ca` | allowed | allowed | Copyright notice + licence only if we redistribute the weights; credits line "Real-ESRGAN / Xintao Wang · BSD-3-Clause" |
+| Flux-2-Klein-4B | main | `black-forest-labs/FLUX.2-klein-4B`:`flux-2-klein-4b.safetensors` | Apache-2.0 | `ca02bc51900ab07789d1b70283329e7137f5af98f5161c23a1c81fc38a4af1fe` | allowed | allowed | No duty for outputs (Apache §4 binds redistribution only); credits line "FLUX.2 [klein] 4B / Black Forest Labs · Apache-2.0" |
+| | text encoder | `Comfy-Org/Flux-2-Klein-4B`:`split_files/text_encoders/qwen_3_4b.safetensors` (upstream Qwen3-4B) | Apache-2.0 | Qwen3-4B LICENSE `832dd9e00a68dd83b3c3fb9f5588dad7dcf337a0db50f7d9483f310cd292e92e` | allowed | allowed | credits line "Qwen3 / Qwen · Apache-2.0" |
+| | VAE | `Comfy-Org/Flux-2-Klein-4B`:`split_files/vae/flux2-vae.safetensors` | Apache-2.0 (repo tag; BFL: "The autoencoder is released under Apache 2.0") | BFL FLUX.2-VAE card `b8e19f407064ea4dbeaa2354d99a2bc0ccf0631fe427a4ad217663684c989b91` | allowed | allowed | none beyond the main model's |
+| Flux-2-Klein-9B (PROPOSED, not downloaded) | main | `unsloth/FLUX.2-klein-9B-GGUF`:`flux-2-klein-9b-Q8_0.gguf` (base `black-forest-labs/FLUX.2-klein-9B`, gated) | FLUX Non-Commercial License v2.1, `flux-non-commercial-license` | `468d9f4332c0c895e9132c035982a40a12750092603a2e910913cb49aa887d3b` | OPERATOR DECIDES: testing is a Non-Commercial Purpose (§1.c (i)/(ii)), but the upstream is gated and on the round-2 OUT list | **OPERATOR DECIDES** (§3: the open question, verbatim clauses) | If used: §2.e(ii) AI disclosure "to the extent required under applicable law"; §2.e(i) filters or review; Attribution Notice (§3.b) only if we distribute the model |
+| | text encoder | `unsloth/Qwen3-8B-GGUF`:`Qwen3-8B-Q8_0.gguf` (base `Qwen/Qwen3-8B`) | Apache-2.0 | Qwen3-8B LICENSE `832dd9e00a68dd83b3c3fb9f5588dad7dcf337a0db50f7d9483f310cd292e92e` | allowed | allowed (as a part) | credits line "Qwen3 / Qwen · Apache-2.0" |
+| | VAE | `Comfy-Org/Flux-2-Klein-9B`:`split_files/vae/flux2-vae.safetensors` | the 9B repo tags it `flux-non-commercial-license`, but the file is byte-identical to the 4B repo's Apache-2.0 copy | as the 4B VAE | allowed (as the Apache file) | allowed (as the Apache file); fetch it from the 4B repo to avoid the question | none |
+
+**In short.** Real-ESRGAN and the whole Flux-2-Klein-4B stack are allowlisted and need nothing but credits lines.
+Qwen-Image-2.1 is research/evaluation-only: benchmarks at most, never shipped art. Krea-2 and Flux-2-Klein-9B are
+the operator's decisions, and neither is on the allowlist; the 9B is already listed OUT in round 2 (row 11) and in the
+2026-11-01 review (row 2b, "**Not shippable.**", then unread because the text was gated).
+
+## 2. The texts and the per-part evidence
+
+### 2.1 Qwen-Image-2.1 (Qwen Research License)
+
+| Evidence | Pin | sha256 | Bytes |
+|---|---|---|---:|
+| LICENSE (pinned as `licences/texts/qwen-research-license-2026-09-20.md`) | https://huggingface.co/Qwen/Qwen-Image-2.1/raw/d26bb61231c349cf6b7896fa83353113880e1ba3/LICENSE | `8dc973f024ff95966bea25866efa443fd16776dcb1001e681e3d467ea572b28d` | 7,831 |
+| Turbo LICENSE (byte-identical) | https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo/raw/fc13ba1986fcb905854dc8de2f52eee395f49b5b/LICENSE | same | 7,831 |
+| Comfy repack card (line 2–4: `license: other`, `license_name: qwen-research`, `license_link: …/Qwen/Qwen-Image-2.1/blob/main/LICENSE`) | https://huggingface.co/Comfy-Org/Qwen-Image-2.1/raw/aacf31a6d48e707f352ecba714cee0680da3479b/README.md | `b9b2c10d06dbe2555326b366b227fd86885be42db73f2f98c804fe95c6e6175c` | 7,547 |
+| Qwen-Image-2.1 card, line 157: "This model is licensed under the [Qwen Research License Agreement](./LICENSE)." | https://huggingface.co/Qwen/Qwen-Image-2.1/raw/d26bb61231c349cf6b7896fa83353113880e1ba3/README.md | `d4aee8d372df2a890b6283e7d1885e3f68b57190c7d3f4b9466a61beffc16016` | 5,707 |
+
+Clauses (line numbers of the pinned file):
+- Line 16, §1.i: "\"Non-Commercial\" shall mean for research or evaluation purposes only."
+- Line 19, §2.a: "You are granted a non-exclusive, worldwide, non-transferable and royalty-free limited license under
+  our intellectual property or other rights owned by us embodied in the Materials to use, reproduce, distribute, copy,
+  create derivative works of, and make modifications to the Materials FOR NON-COMMERCIAL PURPOSES ONLY."
+- Line 20, §2.b: "You shall not use the Materials for any commercial purpose without obtaining a separate commercial
+  license from us."
+- Line 26, §3.c (only when we distribute the Materials): "\"Qwen is licensed under the Qwen RESEARCH LICENSE
+  AGREEMENT, Copyright (c) 2026 Hangzhou Tongyi Laboratory Technology Co., Ltd. All Rights Reserved.\""
+- Line 31, §4.b: "If you use the Materials or any outputs or results therefrom to create, train, fine-tune, or improve
+  an AI model that is distributed or made available, you shall prominently display “Built with Qwen” or “Improved
+  using Qwen” in the related product documentation."
+
+**Verdict.** Research or evaluation only. A side-by-side benchmark on the host is "evaluation"; shipping the output as
+game art is neither research nor evaluation, and round 2's rule ("research-only is OUT") blocks it in any case.
+
+**Text encoder.** `qwen3vl_8b_*` is a Qwen3-VL 8B. The stock `Qwen/Qwen3-VL-8B-Instruct` is `apache-2.0` (card
+`6d5d06e0c3f069097002445d30dce9ee107db3afaf15563f09e6df49b8dcb4d7`, rev `0c351dd0…`, line 2). But the upstream that
+Comfy repackaged is `Qwen/Qwen-Image-2.1`'s own `text_encoder/` (`Qwen3VLForConditionalGeneration`, config at the same
+revision), which sits in the `qwen-research` repo, and its shards' LFS hashes do not match the stock Instruct shards
+(e.g. `9047facc…` vs `8be88fb5…`; different sharding or different weights, which the API cannot tell apart). So the
+file as obtained is covered by `qwen-research`. It makes no difference here: the main model blocks shipping anyway.
+
+**VAE.** `qwen_image_2.1_vae_bf16.safetensors` (LFS `bb21f747…`) is not the Qwen-Image (Apache) VAE (`a70580f0…`). It
+exists only in the `qwen-research` repos, so it is `qwen-research`.
+
+### 2.2 Krea-2-Turbo (Krea 2 Community License)
+
+| Evidence | Pin | sha256 | Bytes |
+|---|---|---|---:|
+| LICENSE.pdf, Comfy re-host (pinned as `licences/texts/krea-2-community-license-v1.pdf`) | https://huggingface.co/Comfy-Org/Krea-2/resolve/588feaf955b08b9ac4723eeb751752ab045dba71/LICENSE.pdf | `b82a2805162bde714a4eb27b9063c4fc3345d08a30be055134a6160e5430ba74` | 137,711 |
+| The same PDF at the publisher's GitHub (the `license_link` of `krea/Krea-2-Turbo`'s own card metadata) | https://cdn.jsdelivr.net/gh/krea-ai/krea-2@db3984fbc6e13b34c0064990fc2d95ac64d00058/assets/hf_samples/LICENSE.pdf | same | 137,711 |
+| The publisher's plain text (pinned as `licences/texts/krea-2-community-license-v1.md`) | https://raw.githubusercontent.com/krea-ai/krea-2/db3984fbc6e13b34c0064990fc2d95ac64d00058/docs/KREA-2-COMMUNITY-LICENSE | `7cd975008d1b944452d1fca9e9a6099e5cd4c46d36fdc283c7691da9307fc29e` | 14,630 |
+| `krea/Krea-2-Turbo` LICENSE.pdf | https://huggingface.co/krea/Krea-2-Turbo/resolve/98e0fe118d17c9e3547fbb2e25acdbae2cadf7c7/LICENSE.pdf | **401** (gated: `auto`); the API lists the file with the same LFS sha256 `b82a2805…` | — |
+| Acceptable Use Policy (linked from the PDF: `/URI (https://krea.ai/krea-2-use-policy)`) and https://krea.ai/krea-2-licensing | — | **unreachable**: the forge proxy resets krea.ai (`curl: (56) Recv failure`). Not routed around (CLAUDE.md §8) | — |
+
+`krea-ai/krea-2`'s own `LICENSE.md` (`50e67517…`) is Apache-2.0: it covers the inference **code**, not the weights. Its
+README line 114: "Both model weights are under our [community license](https://www.krea.ai/krea-2-licensing) with
+permissive use."
+
+**Extraction of the PDF** (the forge has no `pdftotext`): `tools/pdftext` (Go, standard library only) inflates the
+FlateDecode content streams, maps the Identity-H glyph codes through each font's ToUnicode CMap, and breaks lines on
+baseline changes. `go build -o ~/.cache/tillandsias-project/bin/pdftext ./tools/pdftext` then
+`pdftext licences/texts/krea-2-community-license-v1.pdf > licences/texts/krea-2-community-license-v1.pdf.txt`
+(`f9a15d114f1962df11c89483a75ab450648d336ce4009cb6d4160a6e8761cda8`, 15,022 B, no unmapped glyphs). Compared word by
+word with the publisher's plain text (curly quotes folded, case folded), the two differ only in the PDF's extra heading
+"KREA 2 COMMUNITY LICENSE AGREEMENT", one space (`"you" ),` vs `"you"),`), and the PDF setting the "BY DOWNLOADING…"
+paragraph in capitals. So the quotes below are taken from the plain text, and they say what the PDF says.
+
+Clauses (line numbers of `krea-2-community-license-v1.md`):
+- Line 9, "Commercial Use": "\"Commercial Use\" means any use of the Krea Model, Derivatives, or Outputs in connection
+  with any business, trade, or commercial activity, including but not limited to the sale, licensing, or distribution
+  of products or services, or the generation of revenue, whether directly or indirectly."
+- Line 17, "Output": "\"Output\" means any content, data, images, or other materials generated by the Krea Model or any
+  Derivative Model in response to an input or prompt. For the avoidance of doubt, Outputs do not include any components
+  of the Krea Model, such as fine-tuned versions, weights, or parameters."
+- Line 22, §2.1 grant: "Subject to this Agreement, Krea grants you a limited, non-exclusive, worldwide,
+  non-transferable, non-sublicensable, revocable, royalty-free license to use, reproduce, distribute, copy, create
+  Derivatives of, make modifications to, and generate Outputs from the Krea Model. Commercial Use of the Krea Model is
+  permitted under this Agreement only if you satisfy the requirements of Section 2.3. Any Commercial Use that does not
+  satisfy Section 2.3 requires an Enterprise License from Krea prior to such use."
+- Line 26, §2.3: "Commercial Use under this Agreement of the Krea Model, Derivatives, or Outputs is permitted only if
+  you (including all affiliated entities under common ownership or control) have total company-wide annual revenue of
+  less than one million United States dollars ($1,000,000 USD), calculated on a trailing twelve-month basis and
+  including all revenue from all sources."
+- Line 29, §3.1 (distribution): "If you distribute or make available the Krea Model (or any Derivative thereof), or a
+  product or service (including another AI model) that contains any of them, you shall (a) provide a copy of this
+  Agreement and require each recipient to be bound by the Terms of this Agreement; … and (c) retain the following
+  attribution notice within a \"Notice\" text file distributed as part of such copies: \"Krea 2 is licensed under the
+  Krea 2 Community License Agreement. For more information, visit https://krea.ai/krea-2-licensing.\""
+- Lines 36–39, §4.1(a): "You shall not, and shall not permit any third party to: … Use the Krea Model, any Derivative,
+  or any Output in violation of applicable law, regulation, this Agreement, or the Acceptable Use Policy;"
+- Line 50, §4.2: "You must implement reasonable and appropriate Content Filter measures to detect, prevent, and
+  mitigate the generation or distribution of prohibited, harmful, or unlawful content through your deployment of the
+  Krea Model or any Derivative. Such measures may include, but are not limited to: … (c) manual human review processes;"
+- Line 54, §4.3: "Where required by applicable law, regulation, or platform policy, you must clearly disclose that
+  Outputs were generated using artificial intelligence."
+- Line 56, §4.4: "You must comply with the Acceptable Use Policy, which is incorporated herein by reference."
+- Line 63, §5.3: "You own all Outputs you generate, subject to your compliance with this Agreement. Krea claims no
+  ownership of Outputs."
+- Line 85, §9.2: "Krea may terminate this Agreement or any rights granted to you under this Agreement for any reason upon thirty
+  (30) days' prior written or electronic notice to you."
+
+**What the operator would decide.** The text permits commercial use of Outputs below $1M revenue, and we own the
+Outputs, so the licence is not non-commercial. Against admitting it: the id is not on the allowlist; the upstream repo
+is gated (round 2 rule); the Acceptable Use Policy it incorporates is unread; §4.1 says we shall not "permit any third
+party" to use an Output in violation of "this Agreement", and a GPL-3.0 game cannot pass terms on to whoever reuses its
+art (§4 below); and §9.2 lets Krea end the licence at will.
+
+**Text encoder.** `qwen3vl_4b_bf16.safetensors` (LFS `36f3ff44…`, 8,875,719,384 B) comes from the Krea repo, whose tag
+is the Krea licence. The stock `Qwen/Qwen3-VL-4B-Instruct` is `apache-2.0` (card `a884e5e7…`, rev `ebb281ec…`) and
+nearly the same size (8,875,719,344 B over two shards). Krea's own `text_encoder/model.safetensors` (8,875,715,136 B)
+sits in the gated repo (its config returned 401). Whether the file is the stock Qwen3-VL-4B could not be verified, so it
+is treated as Krea-licensed.
+
+**VAE.** `qwen_image_vae.safetensors` has LFS sha256 `a70580f0213e67967ee9c95f05bb400e8fb08307e017a924bf3441223e023d1f`,
+the same as `Comfy-Org/Qwen-Image_ComfyUI`:`split_files/vae/qwen_image_vae.safetensors` (repo `apache-2.0`, rev
+`1f12b17b…`, base `Qwen/Qwen-Image`), whose card (rev `75e0b4be…`, line 119) says "Qwen-Image is licensed under Apache
+2.0." The bytes are Apache-licensed elsewhere; the Krea repo's blanket tag does not change that.
+
+### 2.3 RealESRGAN-x4plus (BSD-3-Clause)
+
+| Evidence | Pin | sha256 | Bytes |
+|---|---|---|---:|
+| LICENSE, AMD mirror (pinned as `licences/texts/bsd-3-clause-real-esrgan.md`) | https://huggingface.co/amd/realesrgan-x4plus/raw/bda69abcaf525425b371622349e975245ae090c2/LICENSE | `110e4f4c8a8d52cda42839a978bc38f19a9260a648cbf6d41520f2d173b603ca` | 1,546 |
+| LICENSE, upstream | https://raw.githubusercontent.com/xinntao/Real-ESRGAN/a4abfb2979a7bbff3f69f58f58ae324608821e27/LICENSE | `4a699ec4863d96a91fc265948a0c90033f7e8735d515524dcf3444736406e0c2` | 1,519 |
+| AMD card, line 21: "The file is a 1:1 mirror of the asset originally released by Xintao Wang on **July 22, 2021** as part of [Real-ESRGAN v0.1.0]"; line 35: "BSD 3-Clause … Copyright (c) 2021 Xintao Wang" | https://huggingface.co/amd/realesrgan-x4plus/raw/bda69abcaf525425b371622349e975245ae090c2/README.md | `eeb353c7cc2fec555fbb9846643ee0ee23798d741634ae3eefc01818c0bcac01` | 6,036 |
+
+The two LICENSE files hash differently only because the AMD copy has CRLF line ends and no final newline (`tr -d '\r'`
+then `diff`: no other difference). Weight file LFS sha256 `4fa0d38905f75ac06eb49a7951b426670021be3018265fd191d2125df9d682f1`.
+BSD-3 binds redistribution of the software ("Redistributions in binary form must reproduce the above copyright
+notice"); upscaled outputs carry no condition. Already allowlisted (2026-11-01 review, row 11).
+
+### 2.4 Flux-2-Klein-4B (Apache-2.0)
+
+| Evidence | Pin | sha256 | Bytes |
+|---|---|---|---:|
+| LICENSE.md (pinned as `licences/texts/apache-2.0-flux-2-klein-4b.md`) | https://huggingface.co/black-forest-labs/FLUX.2-klein-4B/raw/e7b7dc27f91deacad38e78976d1f2b499d76a294/LICENSE.md | `ca02bc51900ab07789d1b70283329e7137f5af98f5161c23a1c81fc38a4af1fe` | 9,584 |
+| Card, line 31: "Open weights available for commercial use under the [Apache 2.0 license]" | …/FLUX.2-klein-4B/raw/e7b7dc27…/README.md | `bd447051cf2db4bf67b992e563d89c35ebf1123f009c063361a222ab14e1c4f7` | 9,991 |
+| Comfy repack card (`license: apache-2.0`, base FLUX.2-klein-4B and -base-4B); `Comfy-Org/vae-text-encorder-for-flux-klein-4b` now redirects here (HTTP 200 at `Comfy-Org/Flux-2-Klein-4B`, same revision `5b3abca5…`) | https://huggingface.co/Comfy-Org/Flux-2-Klein-4B/raw/5b3abca5c0dc1ecd4eaf3340868d09063fc1c965/README.md | `b204b17a3cc09c40c6b600d200de6733fbf1081c741ff0f0ad22100e2e9561b5` | 1,763 |
+| Qwen3-4B LICENSE (Apache-2.0) | https://huggingface.co/Qwen/Qwen3-4B/raw/1cfa9a7208912126459214e8b04321603b3df60c/LICENSE | `832dd9e00a68dd83b3c3fb9f5588dad7dcf337a0db50f7d9483f310cd292e92e` | 11,343 |
+| FLUX.2-VAE card (`license: apache-2.0`; line 92 "This model is licensed under the https://www.apache.org/licenses/LICENSE-2.0.") | https://huggingface.co/black-forest-labs/FLUX.2-VAE/raw/a3efc24f613ef42d9428af62fdbd6f5fd8856c4a/README.md | `b8e19f407064ea4dbeaa2354d99a2bc0ccf0631fe427a4ad217663684c989b91` | 3,862 |
+| BFL `flux2` README, line 111: "The autoencoder is released under [Apache 2.0] … and can be found [here](https://huggingface.co/black-forest-labs/FLUX.2-dev/blob/main/ae.safetensors)." | https://raw.githubusercontent.com/black-forest-labs/flux2/50fe5162777813d869182b139e83b10743caef15/README.md | `435753749320bbb395c15983e63e3dc73936c03f0f1870c628e7bf922c55eef7` | 8,466 |
+
+- The diffusion file is the same in both repos: LFS `ec3d4e73…` in `black-forest-labs/FLUX.2-klein-4B` and in
+  `Comfy-Org/Flux-2-Klein-4B`.
+- Text encoder: BFL's own klein-4B repo ships its `text_encoder/` as `Qwen3ForCausalLM` under the repo's Apache-2.0;
+  the Comfy single file `qwen_3_4b.safetensors` (8,044,982,048 B) matches in size within a header (BFL shards
+  8,044,981,992 B; stock Qwen3-4B 8,044,982,000 B). Every candidate source is Apache-2.0, so identity does not matter.
+- VAE: the Comfy `flux2-vae.safetensors` (LFS `868fe7b3…`, 336,211,292 B) is not byte-identical to the files in
+  `black-forest-labs/FLUX.2-VAE` (a diffusers-format repo) and could not be compared with `FLUX.2-dev/ae.safetensors`
+  (gated). It is, however, tagged Apache-2.0 by the Comfy 4B repo, and BFL states the FLUX.2 autoencoder is Apache 2.0.
+- The card (line 113) "encourage[s] deployers to implement these mitigations [filters]" for 4B; it does not require
+  them.
+
+### 2.5 Flux-2-Klein-9B (FLUX Non-Commercial License v2.1; proposed only)
+
+| Evidence | Pin | sha256 | Bytes |
+|---|---|---|---:|
+| LICENSE.md, unsloth GGUF (pinned as `licences/texts/flux-non-commercial-license-v2.1.md`) | https://huggingface.co/unsloth/FLUX.2-klein-9B-GGUF/raw/6db9b2d0479c98795589c94c9beef5cc818c6966/LICENSE.md | `468d9f4332c0c895e9132c035982a40a12750092603a2e910913cb49aa887d3b` | 18,158 |
+| BFL's public copy, `model_licenses/LICENSE-FLUX-NON-COMMERICAL` (sic) | https://raw.githubusercontent.com/black-forest-labs/flux2/50fe5162777813d869182b139e83b10743caef15/model_licenses/LICENSE-FLUX-NON-COMMERICAL | `e98f298dae1bcc91aeb13e30948d8600418d8a161840e34078bbaf2b18abcecc` | 18,157 |
+| Upstream `black-forest-labs/FLUX.2-klein-9B` LICENSE.md | https://huggingface.co/black-forest-labs/FLUX.2-klein-9B/raw/1498bcb8aaebb230bae82c34b02ecc4087beebac/LICENSE.md | **401** (gated: `auto`); not read | — |
+| unsloth card front matter: `extra_gated_prompt`: "By clicking \"Agree\", you agree to the [FLUX Non-Commercial License Agreement](LICENSE.md) and acknowledge the [Acceptable Use Policy](https://bfl.ai/legal/usage-policy)." The repo itself is not gated (`gated: false`) | https://huggingface.co/unsloth/FLUX.2-klein-9B-GGUF/raw/6db9b2d0479c98795589c94c9beef5cc818c6966/README.md | `8498d3881e4ed8e1136ef42b181a55f77367e8f7bf75b90a93c8be33171cd361` | 11,557 |
+| BFL Usage Policy (https://bfl.ai/legal/usage-policy) and https://bfl.ai/licensing | — | **unreachable**: the forge proxy resets bfl.ai. Not routed around | — |
+| `unsloth/Qwen3-8B-GGUF` card (`license: apache-2.0`, base `Qwen/Qwen3-8B`) | https://huggingface.co/unsloth/Qwen3-8B-GGUF/raw/a6adef130ffb23ddaf1a62fec9dced968c9bc482/README.md | `47086fb5cbb8713da814a2de41b8268366a52e9562a03e514d236b8a974403c4` | 20,119 |
+| Qwen3-8B LICENSE (Apache-2.0; byte-identical to Qwen3-4B's) | https://huggingface.co/Qwen/Qwen3-8B/raw/b968826d9c46dd6066d109eabc6255188de91218/LICENSE | `832dd9e00a68dd83b3c3fb9f5588dad7dcf337a0db50f7d9483f310cd292e92e` | 11,343 |
+| Comfy 9B card (`license_name: flux-non-commercial-license`); `Comfy-Org/vae-text-encorder-for-flux-klein-9b` now redirects here (rev `1138ce88…`) | https://huggingface.co/Comfy-Org/Flux-2-Klein-9B/raw/1138ce884c8e977cdacacbe779784fec4426bb3f/README.md | `d998f772fc805ce108cc843f77fb6afb02d511d0675fea7f91d9f91dbf7f11dc` | 756 |
+
+- The unsloth text and BFL's GitHub copy differ only by the final newline (`diff`), so "byte-identical to the
+  upstream" holds for the GitHub copy up to that newline. The gated Hugging Face upstream itself could not be read, so
+  its bytes are unverified today.
+- **BFL's own README contradicts itself about which licence the 9B uses.** Its table (line 25) links
+  "FLUX.2 [klein] 9B" to "[FLUX Non-Commercial License](model_licenses/LICENSE-FLUX-NON-COMMERICAL)" (v2.1, the text
+  pinned here), but its prose (line 75) says "9B models use the [FLUX.2-dev Non-Commercial License](model_licenses/LICENSE-FLUX-DEV)",
+  a different text ("FLUX [dev] Non-Commercial License v2.0", `49d6e28784b26ba85d2849a68c2d1144600f0bf52136878cd152f604c65580a8`,
+  18,764 B, not pinned). The model repos' metadata (`flux-non-commercial-license`) and the unsloth copy agree with
+  v2.1. The operator may want to know which one BFL means before deciding.
+- GGUF weight LFS sha256 `68957129335ce59ddadcb771f9c375f0ceb587b9c03a104e427fe303d3aab4c6` (10,245,691,680 B); text
+  encoder `0cfbf745760f07a76ddeb358dd025a27f2e11d1ca9c9a4169a373d52990fe86e`.
+
+## 3. The 9B: the operator's open question
+
+**Question:** may Flux-2-Klein-9B outputs ship in demon_attack, a free, open-source (GPL-3.0) game whose art third
+parties could reuse commercially?
+
+The clauses, verbatim from `licences/texts/flux-non-commercial-license-v2.1.md` (sha256 `468d9f43…`), unsummarised:
+
+> Line 10, §1.c: "“Non-Commercial Purpose” means any of the following uses, but only so far as you do not receive any
+> direct or indirect payment arising from the use of the FLUX Model, Derivatives, or Content Filters (as defined
+> below): (i) personal use for research, experimentation, and testing for the benefit of public knowledge, personal
+> study, private entertainment, hobby projects, or otherwise not directly or indirectly connected to any commercial
+> activities, business operations, or employment responsibilities; (ii) use by commercial or for-profit entities for
+> testing, evaluation, or non-commercial research and development in a non-production environment; and (iii) use by
+> any charitable organization for charitable purposes, or for testing or evaluation. For clarity, use (a) for
+> revenue-generating activity, (b) in direct interactions with or that has impact on end users, or (c) to train, fine
+> tune, or distill other models for commercial use, in each case, is not a Non-Commercial Purpose."
+
+> Line 16, §2.b: "Non-Commercial Use Only.  You may only access, use, Distribute, or create Derivatives of the FLUX
+> Model or Derivatives for Non-Commercial Purposes.  If you want to use a FLUX Model or a Derivative for any purpose
+> that is not expressly authorized under this License, such as for a commercial activity, you must request a license
+> from Company, which Company may grant to you in Company’s sole discretion and which additional use may be subject to
+> a fee, royalty or other revenue share. Please see https://bfl.ai/licensing if you would like a commercial license."
+
+> Line 18, §2.d: "Outputs. We claim no ownership rights in and to the Outputs. You are solely responsible for the
+> Outputs you generate and their subsequent uses in accordance with this License. You may use Output for any purpose
+> (including for commercial purposes), except as expressly prohibited herein. You may not use the Output to train,
+> fine-tune, or distill a model that is competitive with a FLUX Model."
+
+> Line 19, §2.e: "You may access, use, Distribute, or create Output of the FLUX Model or Derivatives if you: (i) (A)
+> implement and maintain content filtering measures (“Content Filters”) for your use of the FLUX Model or Derivatives to
+> prevent the creation, display, transmission, generation, or dissemination of unlawful or infringing content, which
+> may include Content Filters that we may make available for use with the FLUX Model (“Provided Content Filters”), or
+> (B) ensure Output undergoes review for unlawful or infringing content before public or non-public distribution,
+> display, transmission or dissemination; and (ii) ensure Output includes disclosure (or other indication) that the
+> Output was generated or modified using artificial intelligence technologies to the extent required under applicable
+> law."
+
+> Line 29–30, §4.a: "Restrictions.  You will not, and will not permit, assist or cause any third party to … use, modify,
+> copy, reproduce, create Derivatives of, or Distribute the FLUX Model (or any Derivative thereof, or any data produced
+> by the FLUX Model), in whole or in part, (i) for any commercial or production purposes, (ii) military purposes, (iii)
+> purposes of surveillance, including any research or development relating to surveillance, (iv) biometric processing,
+> (v) in any manner that infringes, misappropriates, or otherwise violates (or is likely to infringe, misappropriate, or
+> otherwise violate) any third party’s legal rights, including rights of publicity or “digital replica” rights, (vi) in
+> any unlawful, fraudulent, defamatory, or abusive activity, (vii) to generate unlawful content, including child sexual
+> abuse material, or non-consensual intimate images; or (viii) in any manner that violates any applicable law and any
+> privacy or security laws, …"
+
+**The tension, stated plainly and not resolved.** §2.d appears to allow commercial use of Outputs ("You may use Output
+for any purpose (including for commercial purposes)"), but only "except as expressly prohibited herein". §4.a forbids
+using or distributing "any data produced by the FLUX Model" "for any commercial or production purposes", and says we
+"will not permit, assist or cause any third party" to do so. Whether a generated image is "data produced by the FLUX
+Model" and whether a shipped game is a "production purpose" are not defined. Separately, §2.b allows using the model
+only for Non-Commercial Purposes, and §1.c excludes use "in direct interactions with or that has impact on end users";
+art made for a public game reaches end users. Read one way, §2.d frees the Outputs and §4.a/§1.c govern only the
+model's use; read the other way, making art for a shipped game is itself a production use that reaches end users, and
+§4.a's "any data produced" reaches the art. The text does not settle which reading holds. The operator decides; this
+file accepts nothing.
+
+**Points the operator may weigh** (records, not advice):
+- Precedent: the operator accepted non-commercial licences for the voice stack ("Non-commercial with a credit line is
+  acceptable", `plan/voice-stack-research.md` §10.4). Those texts (Fish) defined non-commercial by intent ("not
+  primarily intended for commercial advantage"); FLUX v2.1 instead lists end-user impact and production use as
+  exclusions, whatever the intent.
+- Earlier records already call the 9B out: `plan/licences-round-2.md` row 11 and §2.3 ("Non-commercial, gated");
+  `plan/asset-pipeline/licence-review.md` row 2b ("**Not shippable.**", when the text was still unread).
+- §2.e applies whichever reading wins: filters or a pre-release review of every output, and AI disclosure where the
+  law requires it.
+- §8.b: "We may terminate this License, in whole or in part, at any time upon notice (including electronic) to you."
+- The BFL README's licence contradiction (§2.5) and the unread Usage Policy.
+- The 4B (Apache-2.0) has none of these questions, and its VAE is the same file.
+
+## 4. The game's own licence, and downstream reuse of shipped art
+
+The repo's `LICENSE` is GPL-3.0 (sha256 `3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986`), the
+same text the voice-stack research quoted [source: SPDX, "GPL-3.0-only.txt",
+https://raw.githubusercontent.com/spdx/license-list-data/main/text/GPL-3.0-only.txt, read 2026-11-16]. Shipped art in
+the repo goes out under it. Its clauses, by line of `LICENSE`:
+- Line 205: "You may charge any price or no price for each copy that you convey" — anyone may sell the game, art
+  included, or reuse the art in a commercial product, as long as they keep the GPL.
+- Line 463: "You may not impose any further restrictions on the exercise of the rights granted or affirmed under this
+  License." So the game cannot carry a model licence's "non-commercial" or "no production" condition on to the people
+  who receive the art.
+
+What follows: shipped art must come from a model whose licence puts no condition on what recipients do with the
+outputs. Apache-2.0 (Flux-2-Klein-4B, Qwen3, the Qwen-Image VAE) and BSD-3 (Real-ESRGAN) do not. Qwen research does
+(research only). For Krea and FLUX v2.1 the question is the one in §2.2 and §3: whether their "shall not permit any
+third party" clauses (Krea §4.1, FLUX §4.a) reach downstream commercial reuse that the GPL must allow. Round 1 reached
+the same conclusion for audio: "None of the three restricts what third parties may do with the audio, so the clips can
+sit in the GPL-3.0 repo" (`plan/licences-to-sign.md`, lines 91–92).
+
+## 5. What would follow a decision (nothing here is done)
+
+- **Allowed now** (allowlisted, no signature, per §10.4 item 4): Real-ESRGAN, Flux-2-Klein-4B with its Qwen3-4B text
+  encoder and FLUX.2 VAE. Credits lines (`tools/generate_credits.lua`) when an output ships: "FLUX.2 [klein] 4B /
+  Black Forest Labs · Apache-2.0", "Qwen3 / Qwen · Apache-2.0", "Real-ESRGAN / Xintao Wang · BSD-3-Clause".
+- **Qwen-Image-2.1:** benchmark only, after the operator accepts the text; its outputs never enter `assets/`,
+  `art/sprites/sources/` or a pick.
+- **Krea-2 or Flux-2-Klein-9B:** if the operator admits either, the round-2 PR shape applies (round 2 §4): the text
+  above, a `openspec/specs/third-party-licence-<id>/spec.md`, and an acknowledgement the operator signs on the host
+  (`krea-2-community-license--krea-krea-2-turbo.yaml`, `flux-non-commercial-license-v2.1--black-forest-labs-flux-2-klein-9b.yaml`).
+  No yaml is prepared here.
+
+Pinned in this round: `licences/texts/qwen-research-license-2026-09-20.md`, `krea-2-community-license-v1.pdf`,
+`krea-2-community-license-v1.md`, `krea-2-community-license-v1.pdf.txt` (derived, see §2.2),
+`flux-non-commercial-license-v2.1.md`, `bsd-3-clause-real-esrgan.md`, `apache-2.0-flux-2-klein-4b.md`.
