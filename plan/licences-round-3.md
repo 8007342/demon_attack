@@ -36,28 +36,37 @@ round 2's pattern instead of growing round 1.
 
 Verdicts: **allowed** (the text permits it and our rules admit the licence id), **blocked** (the text or our rules
 forbid it), **OPERATOR DECIDES** (the text leaves a question only the operator can settle; nothing is used until they
-do). "Benchmark" means rendering on the host to compare models, with no output shipped or committed as art.
+do), **UNRESOLVED** (the rights holder's own publication of these exact bytes could not be confirmed, or is gated; not
+"allowed" until it is, see §2.6). "Benchmark" means rendering on the host to compare models, with no output shipped or
+committed as art.
+
+**Correction (coordinator, 2026-11-30, applied in §2.6):** identical bytes are evidence, but the grant comes from the
+rights holder, not from a re-host's tag or a match between two re-hosts. Every row whose verdict rested on a re-host was
+re-checked against the origin repo's own LFS sha256; the table below is the corrected one.
 
 | Model | Part | Repo:file (as Lemonade loads it) | Licence | sha256 of the licence text | Benchmark use | Shipped-art use | Attribution / notice needed |
 |---|---|---|---|---|---|---|---|
-| Qwen-Image-2.1-Turbo-INT8 | main | `Comfy-Org/Qwen-Image-2.1`:`diffusion_models/qwen_image_2.1_turbo_int8_convrot.safetensors` (upstream `Qwen/Qwen-Image-2.1-Turbo`) | Qwen Research License (2026-09-20), `qwen-research` | `8dc973f024ff95966bea25866efa443fd16776dcb1001e681e3d467ea572b28d` | allowed by the text ("evaluation"), after the operator accepts it | **blocked** (research/evaluation only; round-2 rule) | None for outputs. "Notice" line only if we redistribute weights (§3.c); "Built with Qwen" only if we train a model on outputs (§4.b) |
-| | text encoder | `Comfy-Org/Qwen-Image-2.1`:`text_encoders/qwen3vl_8b_int8_convrot.safetensors` | `qwen-research` (the repo's tag; see §2.1) | same text | as main | **blocked** with the main model | as main |
-| | VAE | `Comfy-Org/Qwen-Image-2.1`:`vae/qwen_image_2.1_vae_bf16.safetensors` | `qwen-research` | same text | as main | **blocked** with the main model | as main |
-| Krea-2-Turbo | main | `Comfy-Org/Krea-2`:`diffusion_models/krea2_turbo_bf16.safetensors` (= `krea/Krea-2-Turbo`:`turbo.safetensors`, same LFS sha256) | Krea 2 Community License v.1 (2026-06-22), `krea-2-community-license` | PDF `b82a2805162bde714a4eb27b9063c4fc3345d08a30be055134a6160e5430ba74`; publisher's plain text `7cd975008d1b944452d1fca9e9a6099e5cd4c46d36fdc283c7691da9307fc29e` | OPERATOR DECIDES: the text allows it, but it is use-restricted (needs a signature), §4.2 requires content filtering, the upstream repo is gated, and the incorporated Acceptable Use Policy is unread | OPERATOR DECIDES (§2.2) | No credit line required for outputs. Copy of the Agreement + "Notice" file only if we distribute the model "or a product or service … that contains any of them" (§3.1) |
-| | text encoder | `Comfy-Org/Krea-2`:`text_encoders/qwen3vl_4b_bf16.safetensors` | `krea-2-community-license` (the repo's tag; see §2.2) | same | as main | as main | as main |
-| | VAE | `Comfy-Org/Krea-2`:`vae/qwen_image_vae.safetensors` | the Krea repo tags it `krea-2-community-license`, but the file is byte-identical to the Qwen-Image VAE (`apache-2.0`) | Krea, as above; Qwen-Image card `c70f9851b364e5d6209305d6f07e065086126132ecc24805c652de45d3d92ca8` | allowed (as the Apache file) | allowed (as the Apache file), but only used with the Krea main model | "Qwen-Image VAE / Qwen · Apache-2.0" if credited separately |
-| RealESRGAN-x4plus | upscaler (one file) | `amd/realesrgan-x4plus`:`RealESRGAN_x4plus.pth` (1:1 mirror of `xinntao/Real-ESRGAN` v0.1.0) | BSD-3-Clause | `110e4f4c8a8d52cda42839a978bc38f19a9260a648cbf6d41520f2d173b603ca` | allowed | allowed | Copyright notice + licence only if we redistribute the weights; credits line "Real-ESRGAN / Xintao Wang · BSD-3-Clause" |
-| Flux-2-Klein-4B | main | `black-forest-labs/FLUX.2-klein-4B`:`flux-2-klein-4b.safetensors` | Apache-2.0 | `ca02bc51900ab07789d1b70283329e7137f5af98f5161c23a1c81fc38a4af1fe` | allowed | allowed | No duty for outputs (Apache §4 binds redistribution only); credits line "FLUX.2 [klein] 4B / Black Forest Labs · Apache-2.0" |
-| | text encoder | `Comfy-Org/Flux-2-Klein-4B`:`split_files/text_encoders/qwen_3_4b.safetensors` (upstream Qwen3-4B) | Apache-2.0 | Qwen3-4B LICENSE `832dd9e00a68dd83b3c3fb9f5588dad7dcf337a0db50f7d9483f310cd292e92e` | allowed | allowed | credits line "Qwen3 / Qwen · Apache-2.0" |
-| | VAE | `Comfy-Org/Flux-2-Klein-4B`:`split_files/vae/flux2-vae.safetensors` | Apache-2.0 (repo tag; BFL: "The autoencoder is released under Apache 2.0") | BFL FLUX.2-VAE card `b8e19f407064ea4dbeaa2354d99a2bc0ccf0631fe427a4ad217663684c989b91` | allowed | allowed | none beyond the main model's |
-| Flux-2-Klein-9B (PROPOSED, not downloaded) | main | `unsloth/FLUX.2-klein-9B-GGUF`:`flux-2-klein-9b-Q8_0.gguf` (base `black-forest-labs/FLUX.2-klein-9B`, gated) | FLUX Non-Commercial License v2.1, `flux-non-commercial-license` | `468d9f4332c0c895e9132c035982a40a12750092603a2e910913cb49aa887d3b` | OPERATOR DECIDES: testing is a Non-Commercial Purpose (§1.c (i)/(ii)), but the upstream is gated and on the round-2 OUT list | **OPERATOR DECIDES** (§3: the open question, verbatim clauses) | If used: §2.e(ii) AI disclosure "to the extent required under applicable law"; §2.e(i) filters or review; Attribution Notice (§3.b) only if we distribute the model |
-| | text encoder | `unsloth/Qwen3-8B-GGUF`:`Qwen3-8B-Q8_0.gguf` (base `Qwen/Qwen3-8B`) | Apache-2.0 | Qwen3-8B LICENSE `832dd9e00a68dd83b3c3fb9f5588dad7dcf337a0db50f7d9483f310cd292e92e` | allowed | allowed (as a part) | credits line "Qwen3 / Qwen · Apache-2.0" |
-| | VAE | `Comfy-Org/Flux-2-Klein-9B`:`split_files/vae/flux2-vae.safetensors` | the 9B repo tags it `flux-non-commercial-license`, but the file is byte-identical to the 4B repo's Apache-2.0 copy | as the 4B VAE | allowed (as the Apache file) | allowed (as the Apache file); fetch it from the 4B repo to avoid the question | none |
+| Qwen-Image-2.1-Turbo-INT8 | main | `Comfy-Org/Qwen-Image-2.1`:`diffusion_models/qwen_image_2.1_turbo_int8_convrot.safetensors` (an int8 conversion of origin `Qwen/Qwen-Image-2.1-Turbo`; the licence follows the origin, §2.6) | Qwen Research License (2026-09-20), `qwen-research` | `8dc973f024ff95966bea25866efa443fd16776dcb1001e681e3d467ea572b28d` | allowed by the text ("evaluation"), after the operator accepts it | **blocked** (research/evaluation only; round-2 rule) | None for outputs. "Notice" line only if we redistribute weights (§3.c); "Built with Qwen" only if we train a model on outputs (§4.b) |
+| | text encoder | `Comfy-Org/Qwen-Image-2.1`:`text_encoders/qwen3vl_8b_int8_convrot.safetensors` (a conversion; origin `Qwen/Qwen-Image-2.1-Turbo` `text_encoder/`) | `qwen-research` (follows the origin; §2.6) | same text | as main | **blocked** with the main model (every candidate origin is `qwen-research`) | as main |
+| | VAE | `Comfy-Org/Qwen-Image-2.1`:`vae/qwen_image_2.1_vae_bf16.safetensors` (a conversion; origin bytes differ, §2.6) | `qwen-research` (follows the origin) | same text | as main | **blocked** with the main model | as main |
+| Krea-2-Turbo | main | `Comfy-Org/Krea-2`:`diffusion_models/krea2_turbo_bf16.safetensors` (origin `krea/Krea-2-Turbo`:`turbo.safetensors` publishes the same bytes, LFS `78bbf8f4…`; origin gated, §2.6) | Krea 2 Community License v.1 (2026-06-22), `krea-2-community-license` | PDF `b82a2805162bde714a4eb27b9063c4fc3345d08a30be055134a6160e5430ba74`; publisher's plain text `7cd975008d1b944452d1fca9e9a6099e5cd4c46d36fdc283c7691da9307fc29e` | OPERATOR DECIDES: the text allows it, but it is use-restricted (needs a signature), §4.2 requires content filtering, the upstream repo is gated, and the incorporated Acceptable Use Policy is unread | OPERATOR DECIDES (§2.2) | No credit line required for outputs. Copy of the Agreement + "Notice" file only if we distribute the model "or a product or service … that contains any of them" (§3.1) |
+| | text encoder | `Comfy-Org/Krea-2`:`text_encoders/qwen3vl_4b_bf16.safetensors` | **UNRESOLVED**: neither origin (`krea/Krea-2-Turbo`, gated; `Qwen/Qwen3-VL-4B-Instruct`, `apache-2.0`) publishes these bytes (§2.6) | Krea text as above | UNRESOLVED | UNRESOLVED | — |
+| | VAE | `Comfy-Org/Krea-2`:`vae/qwen_image_vae.safetensors` | **UNRESOLVED**: neither origin (`Qwen/Qwen-Image` `vae/`, `apache-2.0`; `krea/Krea-2-Turbo` `vae/`, gated) publishes these bytes; the match is between two Comfy re-hosts only (§2.6) | Qwen-Image card `c70f9851b364e5d6209305d6f07e065086126132ecc24805c652de45d3d92ca8` | UNRESOLVED | UNRESOLVED | — |
+| RealESRGAN-x4plus | upscaler (one file) | `amd/realesrgan-x4plus`:`RealESRGAN_x4plus.pth` (stated 1:1 mirror of the `xinntao/Real-ESRGAN` v0.1.0 release asset) | BSD-3-Clause (origin repo's licence) | `110e4f4c8a8d52cda42839a978bc38f19a9260a648cbf6d41520f2d173b603ca` | **UNRESOLVED** (origin publishes no hash; sizes match, 67,040,989 B; §2.6) | **UNRESOLVED** until the release asset is hashed | Copyright notice + licence only if we redistribute the weights; credits line "Real-ESRGAN / Xintao Wang · BSD-3-Clause" |
+| Flux-2-Klein-4B | main | `black-forest-labs/FLUX.2-klein-4B`:`flux-2-klein-4b.safetensors` (the origin itself; the Comfy copy has the same LFS sha256 `ec3d4e73…`) | Apache-2.0 | `ca02bc51900ab07789d1b70283329e7137f5af98f5161c23a1c81fc38a4af1fe` | allowed | allowed | No duty for outputs (Apache §4 binds redistribution only); credits line "FLUX.2 [klein] 4B / Black Forest Labs · Apache-2.0" |
+| | text encoder | `Comfy-Org/Flux-2-Klein-4B`:`split_files/text_encoders/qwen_3_4b.safetensors` | **UNRESOLVED**: neither origin (`Qwen/Qwen3-4B`, `black-forest-labs/FLUX.2-klein-4B` `text_encoder/`, both `apache-2.0`) publishes these bytes (§2.6) | Qwen3-4B LICENSE `832dd9e00a68dd83b3c3fb9f5588dad7dcf337a0db50f7d9483f310cd292e92e` | UNRESOLVED | UNRESOLVED (resolves by loading an origin's own files) | credits line "Qwen3 / Qwen · Apache-2.0" |
+| | VAE | `Comfy-Org/Flux-2-Klein-4B`:`split_files/vae/flux2-vae.safetensors` | **UNRESOLVED**: the origin bytes are `black-forest-labs/FLUX.2-dev`:`ae.safetensors` (oid match: yes), a **gated** repo tagged `flux-non-commercial-license`; BFL's GitHub README says that file is Apache 2.0 (§2.6) | BFL `flux2` README `435753749320bbb395c15983e63e3dc73936c03f0f1870c628e7bf922c55eef7` | UNRESOLVED | UNRESOLVED | — |
+| Flux-2-Klein-9B (PROPOSED, not downloaded) | main | `unsloth/FLUX.2-klein-9B-GGUF`:`flux-2-klein-9b-Q8_0.gguf` (a GGUF conversion of origin `black-forest-labs/FLUX.2-klein-9B`, gated) | FLUX Non-Commercial License v2.1, `flux-non-commercial-license` (follows the origin's tag; text read from BFL's GitHub copy, §2.5) | `468d9f4332c0c895e9132c035982a40a12750092603a2e910913cb49aa887d3b` | OPERATOR DECIDES: testing is a Non-Commercial Purpose (§1.c (i)/(ii)), but the upstream is gated and on the round-2 OUT list | **OPERATOR DECIDES** (§3: the open question, verbatim clauses) | If used: §2.e(ii) AI disclosure "to the extent required under applicable law"; §2.e(i) filters or review; Attribution Notice (§3.b) only if we distribute the model |
+| | text encoder | `unsloth/Qwen3-8B-GGUF`:`Qwen3-8B-Q8_0.gguf` (a GGUF conversion of `Qwen/Qwen3-8B`) | Apache-2.0: a conversion's licence follows the origin model's, `Qwen/Qwen3-8B` (`apache-2.0`, LICENSE read). Byte match is impossible by nature (§2.6) | Qwen3-8B LICENSE `832dd9e00a68dd83b3c3fb9f5588dad7dcf337a0db50f7d9483f310cd292e92e` | allowed | allowed (as a part) | credits line "Qwen3 / Qwen · Apache-2.0" |
+| | VAE | `Comfy-Org/Flux-2-Klein-9B`:`split_files/vae/flux2-vae.safetensors` (the same bytes as the 4B row) | **UNRESOLVED**, as the 4B VAE (origin `FLUX.2-dev`:`ae.safetensors`, gated) | as the 4B VAE | UNRESOLVED | UNRESOLVED | — |
 
-**In short.** Real-ESRGAN and the whole Flux-2-Klein-4B stack are allowlisted and need nothing but credits lines.
-Qwen-Image-2.1 is research/evaluation-only: benchmarks at most, never shipped art. Krea-2 and Flux-2-Klein-9B are
-the operator's decisions, and neither is on the allowlist; the 9B is already listed OUT in round 2 (row 11) and in the
-2026-11-01 review (row 2b, "**Not shippable.**", then unread because the text was gated).
+**In short.** Only the Flux-2-Klein-4B diffusion model is allowed outright: its origin repo publishes those exact
+bytes under Apache-2.0. Its text encoder and VAE, and Real-ESRGAN, are **UNRESOLVED** until the bytes Lemonade loads
+are confirmed at the rights holder (§2.6 says how each would resolve). Qwen-Image-2.1 is research/evaluation-only:
+benchmarks at most, never shipped art. Krea-2 and Flux-2-Klein-9B are the operator's decisions, and neither is on the
+allowlist; the 9B is already listed OUT in round 2 (row 11) and in the 2026-11-01 review (row 2b, "**Not
+shippable.**", then unread because the text was gated). Both their VAEs, and Krea's text encoder, are UNRESOLVED as
+well.
 
 ## 2. The texts and the per-part evidence
 
@@ -162,13 +171,13 @@ art (§4 below); and §9.2 lets Krea end the licence at will.
 **Text encoder.** `qwen3vl_4b_bf16.safetensors` (LFS `36f3ff44…`, 8,875,719,384 B) comes from the Krea repo, whose tag
 is the Krea licence. The stock `Qwen/Qwen3-VL-4B-Instruct` is `apache-2.0` (card `a884e5e7…`, rev `ebb281ec…`) and
 nearly the same size (8,875,719,344 B over two shards). Krea's own `text_encoder/model.safetensors` (8,875,715,136 B)
-sits in the gated repo (its config returned 401). Whether the file is the stock Qwen3-VL-4B could not be verified, so it
-is treated as Krea-licensed.
+sits in the gated repo (its config returned 401). Origin check: §2.6 (UNRESOLVED).
 
 **VAE.** `qwen_image_vae.safetensors` has LFS sha256 `a70580f0213e67967ee9c95f05bb400e8fb08307e017a924bf3441223e023d1f`,
 the same as `Comfy-Org/Qwen-Image_ComfyUI`:`split_files/vae/qwen_image_vae.safetensors` (repo `apache-2.0`, rev
 `1f12b17b…`, base `Qwen/Qwen-Image`), whose card (rev `75e0b4be…`, line 119) says "Qwen-Image is licensed under Apache
-2.0." The bytes are Apache-licensed elsewhere; the Krea repo's blanket tag does not change that.
+2.0." That match is between two Comfy re-hosts only; the origin check (§2.6) found neither Qwen nor Krea
+publishing these bytes, so the row is UNRESOLVED.
 
 ### 2.3 RealESRGAN-x4plus (BSD-3-Clause)
 
@@ -181,7 +190,8 @@ the same as `Comfy-Org/Qwen-Image_ComfyUI`:`split_files/vae/qwen_image_vae.safet
 The two LICENSE files hash differently only because the AMD copy has CRLF line ends and no final newline (`tr -d '\r'`
 then `diff`: no other difference). Weight file LFS sha256 `4fa0d38905f75ac06eb49a7951b426670021be3018265fd191d2125df9d682f1`.
 BSD-3 binds redistribution of the software ("Redistributions in binary form must reproduce the above copyright
-notice"); upscaled outputs carry no condition. Already allowlisted (2026-11-01 review, row 11).
+notice"); upscaled outputs carry no condition. The licence id is allowlisted (2026-11-01 review, row 11), but the
+bytes are UNRESOLVED (§2.6).
 
 ### 2.4 Flux-2-Klein-4B (Apache-2.0)
 
@@ -198,10 +208,11 @@ notice"); upscaled outputs carry no condition. Already allowlisted (2026-11-01 r
   `Comfy-Org/Flux-2-Klein-4B`.
 - Text encoder: BFL's own klein-4B repo ships its `text_encoder/` as `Qwen3ForCausalLM` under the repo's Apache-2.0;
   the Comfy single file `qwen_3_4b.safetensors` (8,044,982,048 B) matches in size within a header (BFL shards
-  8,044,981,992 B; stock Qwen3-4B 8,044,982,000 B). Every candidate source is Apache-2.0, so identity does not matter.
-- VAE: the Comfy `flux2-vae.safetensors` (LFS `868fe7b3…`, 336,211,292 B) is not byte-identical to the files in
-  `black-forest-labs/FLUX.2-VAE` (a diffusers-format repo) and could not be compared with `FLUX.2-dev/ae.safetensors`
-  (gated). It is, however, tagged Apache-2.0 by the Comfy 4B repo, and BFL states the FLUX.2 autoencoder is Apache 2.0.
+  8,044,981,992 B; stock Qwen3-4B 8,044,982,000 B), but no origin publishes these bytes: UNRESOLVED (§2.6).
+- VAE: the Comfy `flux2-vae.safetensors` (LFS `868fe7b3…`, 336,211,292 B) is byte-identical to
+  `black-forest-labs/FLUX.2-dev`:`ae.safetensors`, which is gated and tagged `flux-non-commercial-license`; BFL's
+  README says that file is Apache 2.0. UNRESOLVED (§2.6). The earlier reading ("tagged Apache-2.0 by the Comfy 4B repo")
+  rested on a re-host's tag and is withdrawn.
 - The card (line 113) "encourage[s] deployers to implement these mitigations [filters]" for 4B; it does not require
   them.
 
@@ -229,6 +240,34 @@ notice"); upscaled outputs carry no condition. Already allowlisted (2026-11-01 r
   v2.1. The operator may want to know which one BFL means before deciding.
 - GGUF weight LFS sha256 `68957129335ce59ddadcb771f9c375f0ceb587b9c03a104e427fe303d3aab4c6` (10,245,691,680 B); text
   encoder `0cfbf745760f07a76ddeb358dd025a27f2e11d1ca9c9a4169a373d52990fe86e`.
+
+### 2.6 Origin check: who publishes these exact bytes (coordinator correction, 2026-11-30)
+
+Rule (coordinator, via the lead): the grant comes from the rights holder. For each part whose verdict rested on a
+re-host, the origin repo was checked for the same bytes with the Hugging Face API, without downloading weights:
+`/api/models/<repo>/tree/main/<dir>` (field `lfs.oid`) and, where a gated repo masks that field,
+`/api/models/<repo>?blobs=true` (field `lfs.sha256`, which the API still returns for gated repos). Queried 2026-11-30,
+19:23:25–19:24:11 UTC. A conversion (GGUF, int8, a re-packed single file) can never match its origin's bytes; its
+licence follows the origin model's licence, named below. Rows with no confirmed origin bytes, or only gated ones, are
+UNRESOLVED.
+
+| Part (file, LFS sha256) | Origin repo(s) checked | Origin publishes these exact bytes? | Origin's licence for them | Verdict |
+|---|---|---|---|---|
+| Flux-2-Klein-4B main, `flux-2-klein-4b.safetensors` `ec3d4e73…` | `black-forest-labs/FLUX.2-klein-4B` | **yes** (oid `ec3d4e73…`) | `apache-2.0` (LICENSE.md `ca02bc51…`) | allowed |
+| FLUX.2 VAE (4B and 9B Comfy repos), `flux2-vae.safetensors` `868fe7b343cc8f3a19dbcfcafbc3d5f888802be3f89bd81b65b3621a066ce8f3`, 336,211,292 B | `black-forest-labs/FLUX.2-klein-4B` `vae/` (`ca70d220…`, 168,120,878 B, diffusers bf16); `FLUX.2-klein-base-4B` `vae/` (same `ca70d220…`); `FLUX.2-klein-9B`, `-base-9B`, `-9b-kv` `vae/` (gated, masked, 168,120,878 B); `FLUX.2-VAE` (now `FLUX.2-small-decoder`, a small-decoder VAE: `d8d52ba0…`, `ea4273f0…`, `ad783347…`); `FLUX.2-dev` (`ae.safetensors`, `vae/` `d64f3a68…`) | **yes, but gated**: `black-forest-labs/FLUX.2-dev`:`ae.safetensors` has sha256 `868fe7b3…`, 336,211,292 B (rev `e8af80c9…`, `gated: auto`) | The repo is tagged `flux-non-commercial-license`; its card is gated (401). BFL's GitHub README (line 111, read) says this very file is "released under [Apache 2.0]". No ungated BFL repo publishes these bytes | **UNRESOLVED** (gated origin; the repo tag and BFL's README disagree) |
+| Krea VAE, `qwen_image_vae.safetensors` `a70580f0213e67967ee9c95f05bb400e8fb08307e017a924bf3441223e023d1f`, 253,806,246 B | `Qwen/Qwen-Image` `vae/` (`0c8bc8b758c649abef9ea407b95408389a3b2f610d0d10fcb054fe171d0a8344`, 253,806,966 B; the same file in `Qwen-Image-2512`, `-Edit`, `-Edit-2509`, `-Edit-2511`); `krea/Krea-2-Turbo` and `krea/Krea-2-Raw` `vae/` (`ab1b6110…`, 507,591,892 B, gated) | **no** (Qwen's file is a diffusers-format file 720 B larger; Krea's is a different, larger file). The only match is `Comfy-Org/Qwen-Image_ComfyUI`, another re-host | Qwen: `apache-2.0`; Krea: `krea-2-community-license` | **UNRESOLVED** |
+| Krea text encoder, `qwen3vl_4b_bf16.safetensors` `36f3ff447ef59201722e8f9ce6020c9819fdcfba6aa2608c4e09b1c0ce114e34` | `krea/Krea-2-Turbo` `text_encoder/model.safetensors` (`8434db05…`, gated; same in `Krea-2-Raw`); `Qwen/Qwen3-VL-4B-Instruct` (two shards, `30a01a05…`, `046296a2…`) | **no** | Krea: `krea-2-community-license`; Qwen: `apache-2.0` | **UNRESOLVED** |
+| Flux-2-Klein-4B text encoder, `qwen_3_4b.safetensors` `6c671498573ac2f7a5501502ccce8d2b08ea6ca2f661c458e708f36b36edfc5a` | `Qwen/Qwen3-4B` (three shards, `328a91d3…`, `6cd087b3…`, `e4bf4369…`); `black-forest-labs/FLUX.2-klein-4B` `text_encoder/` (`8c0506e7…`, `82f2bd83…`) | **no** (a re-packed single file) | both `apache-2.0` | **UNRESOLVED**; resolves by loading either origin's own shards |
+| Flux-2-Klein-9B text encoder, `Qwen3-8B-Q8_0.gguf` `0cfbf745…` | `Qwen/Qwen3-8B` (rev `b968826d…`) | not applicable: a GGUF conversion | follows the origin: `Qwen/Qwen3-8B`, `apache-2.0` (LICENSE `832dd9e0…`, read) | allowed (licence of the origin model) |
+| Flux-2-Klein-9B main, `flux-2-klein-9b-Q8_0.gguf` `68957129…` | `black-forest-labs/FLUX.2-klein-9B` (gated; `flux-2-klein-9b.safetensors` masked) | not applicable: a GGUF conversion | follows the origin: `flux-non-commercial-license` (v2.1 per the repo tag; see the README contradiction in §2.5) | OPERATOR DECIDES (unchanged) |
+| Krea-2-Turbo main, `krea2_turbo_bf16.safetensors` `78bbf8f4…` | `krea/Krea-2-Turbo` `turbo.safetensors` | **yes** (`78bbf8f4…`, via `?blobs=true`; repo gated) | `krea-2-community-license`; the text itself was read from Krea's own GitHub (§2.2) | OPERATOR DECIDES (unchanged) |
+| Qwen-Image-2.1 main, text encoder, VAE (`8144a018…`, `8bfd0f6e…`, `bb21f747…`) | `Qwen/Qwen-Image-2.1-Turbo` (transformer `6cccd922…`/`69f53ebb…`, text encoder `a1eee823…`, VAE `71879ffd…`, 675,508,656 B); `Qwen/Qwen-Image-2.1` | **no**: Comfy's int8/bf16 single files are conversions | follows the origin: `qwen-research` for every candidate | blocked (unchanged; no reading makes it shippable) |
+| Real-ESRGAN, `RealESRGAN_x4plus.pth` `4fa0d389…`, 67,040,989 B | `xinntao/Real-ESRGAN` release v0.1.0 asset (GitHub API: size 67,040,989 B, no `digest` published) | **unverified**: the size matches; the origin publishes no hash, and hashing it means downloading the 67 MB file | BSD-3-Clause (the origin repo's LICENSE, read) | **UNRESOLVED** until the asset is hashed on the host |
+
+What changed from the first version of this file: the Flux-2-Klein-4B text encoder and VAE, the Krea VAE, the 9B VAE
+and Real-ESRGAN went from "allowed" to **UNRESOLVED**; the Krea text encoder from "as main" to **UNRESOLVED**. The
+first version's claim that the FLUX.2 VAE bytes could not be compared with `FLUX.2-dev/ae.safetensors` was wrong:
+the blobs API shows they are the same bytes.
 
 ## 3. The 9B: the operator's open question
 
@@ -299,7 +338,8 @@ file accepts nothing.
   law requires it.
 - §8.b: "We may terminate this License, in whole or in part, at any time upon notice (including electronic) to you."
 - The BFL README's licence contradiction (§2.5) and the unread Usage Policy.
-- The 4B (Apache-2.0) has none of these questions, and its VAE is the same file.
+- The 4B diffusion model (Apache-2.0) has none of these questions; its VAE is the same file as the 9B's, and both
+  are UNRESOLVED (§2.6).
 
 ## 4. The game's own licence, and downstream reuse of shipped art
 
@@ -314,7 +354,7 @@ the repo goes out under it. Its clauses, by line of `LICENSE`:
   who receive the art.
 
 What follows: shipped art must come from a model whose licence puts no condition on what recipients do with the
-outputs. Apache-2.0 (Flux-2-Klein-4B, Qwen3, the Qwen-Image VAE) and BSD-3 (Real-ESRGAN) do not. Qwen research does
+outputs. Apache-2.0 and BSD-3 put none, once the bytes are confirmed at the rights holder (§2.6). Qwen research does
 (research only). For Krea and FLUX v2.1 the question is the one in §2.2 and §3: whether their "shall not permit any
 third party" clauses (Krea §4.1, FLUX §4.a) reach downstream commercial reuse that the GPL must allow. Round 1 reached
 the same conclusion for audio: "None of the three restricts what third parties may do with the audio, so the clips can
@@ -322,9 +362,13 @@ sit in the GPL-3.0 repo" (`plan/licences-to-sign.md`, lines 91–92).
 
 ## 5. What would follow a decision (nothing here is done)
 
-- **Allowed now** (allowlisted, no signature, per §10.4 item 4): Real-ESRGAN, Flux-2-Klein-4B with its Qwen3-4B text
-  encoder and FLUX.2 VAE. Credits lines (`tools/generate_credits.lua`) when an output ships: "FLUX.2 [klein] 4B /
-  Black Forest Labs · Apache-2.0", "Qwen3 / Qwen · Apache-2.0", "Real-ESRGAN / Xintao Wang · BSD-3-Clause".
+- **Allowed now** (allowlisted, no signature, per §10.4 item 4): the Flux-2-Klein-4B diffusion model only. Credits
+  line when an output ships: "FLUX.2 [klein] 4B / Black Forest Labs · Apache-2.0".
+- **UNRESOLVED, how each resolves** (§2.6): the 4B text encoder by loading the origin's own files
+  (`black-forest-labs/FLUX.2-klein-4B` `text_encoder/` or `Qwen/Qwen3-4B`); the FLUX.2 VAE by the operator ruling on
+  BFL's README statement against the gated `FLUX.2-dev` tag, or BFL publishing it ungated; Real-ESRGAN by hashing the
+  67 MB `xinntao/Real-ESRGAN` v0.1.0 release asset on the host and comparing with `4fa0d389…`. Then credits lines
+  "Qwen3 / Qwen · Apache-2.0" and "Real-ESRGAN / Xintao Wang · BSD-3-Clause".
 - **Qwen-Image-2.1:** benchmark only, after the operator accepts the text; its outputs never enter `assets/`,
   `art/sprites/sources/` or a pick.
 - **Krea-2 or Flux-2-Klein-9B:** if the operator admits either, the round-2 PR shape applies (round 2 §4): the text
