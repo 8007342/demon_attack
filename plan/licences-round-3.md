@@ -6,6 +6,23 @@ encoder and the VAE. It covers four models Lemonade has installed and one it onl
 downloaded). It records what the texts say. It is not legal advice and it approves nothing. Nobody accepts a licence on
 the operator's behalf; only the operator signs (`licences/acknowledgements/`, none is added here).
 
+**Operator decisions (2026-11-30, in the demon_attack lead session).** First relayed by the host session
+doris-windows as the operator's words, "Yes I approve the licenses", then confirmed by the operator in this project's
+session. Asked which items they approve for SHIPPED game art, the operator selected all three:
+1. **FLUX.2 VAE (Apache):** accept BFL's GitHub README ("released under Apache 2.0") over the gated `FLUX.2-dev` repo's
+   non-commercial tag. This applies to `flux2-vae.safetensors` (LFS `868fe7b3…`) in both the 4B and 9B rows.
+2. **Krea-2-Turbo:** the Krea 2 Community License v.1 (§2.2), with its §4.1 third-party clause, §4.2 content filtering
+   and §9.2 termination on notice, and its Acceptable Use Policy unread (proxy-blocked). Read as covering the parts
+   Lemonade loads for it (text encoder and VAE, whose origin bytes stay unconfirmed, §2.6).
+3. **Flux-2-Klein-9B:** the FLUX Non-Commercial License v2.1 (§2.5, §3). The lead recommended against shipped use
+   (§4.a "production purposes" against the GPL-3.0 game, §4); the operator chose to approve it.
+
+Not decided in this round: the Flux-2-Klein-4B **text encoder** (still UNRESOLVED until Lemonade loads BFL's own
+`text_encoder/` files; lemonade-sdk issue drafted by the host for the operator's approval). Duties that follow from the
+approvals: the §2.e(i) review of FLUX output and its (ii) AI disclosure; Krea §4.2 filtering or review; credits lines
+per §5. The formal signatures (`/accept-licence`, `licences/acknowledgements/`) follow when that gate exists, as in
+round 1; none is written here. Shipping is through `game` only (no separate PR, the operator's choice).
+
 **Why a sibling file.** Round 1 (`plan/licences-to-sign.md`, voice stack) and round 2 (`plan/licences-round-2.md`,
 pipelines and samples) each live in their own file and point to each other. This is the third round, so it follows
 round 2's pattern instead of growing round 1.
