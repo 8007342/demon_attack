@@ -17,6 +17,27 @@ session. Asked which items they approve for SHIPPED game art, the operator selec
 3. **Flux-2-Klein-9B:** the FLUX Non-Commercial License v2.1 (§2.5, §3). The lead recommended against shipped use
    (§4.a "production purposes" against the GPL-3.0 game, §4); the operator chose to approve it.
 
+**Operator confirmation (2026-12-01, in the demon_attack forge on memo's host).** After bench 2 (`work/boss-live-1-cands`
+8ed81cb0: Flux-2-Klein-9B passed the rig gate and the Ollama judge on both demo hulls, `plan/render-runs/boss-rig-v2.md`),
+the lead told the operator that the 9B's VAE origin is unverified (BFL's hashes are gated) and its text encoder is a
+GGUF re-host (`unsloth/Qwen3-8B-GGUF`, origin `Qwen/Qwen3-8B`, Apache-2.0). The operator answered, verbatim: "Yes I
+accept the license." This confirms decision 3 for shipped art, with the 9B recipe as run on doris-windows: main
+`unsloth/FLUX.2-klein-9B-GGUF`@`6db9b2d0` `flux-2-klein-9b-Q8_0.gguf` (`68957129…aab4c6`), text encoder
+`unsloth/Qwen3-8B-GGUF`@`a6adef13` `Qwen3-8B-Q8_0.gguf` (`0cfbf745…fe86e`), VAE
+`Comfy-Org/vae-text-encorder-for-flux-klein-9b`@`1138ce88` `flux2-vae.safetensors` (`868fe7b3…ce8f3`, decision 1).
+The obligations are a spec, `openspec/specs/third-party-licence-flux-non-commercial-license-v2.1/spec.md`:
+- §2.e(i)(B) review: the rig gate, the Ollama judge (`tools/vlm_judge`) and a pick reason per FLUX pick, in the ledger.
+- §2.e(ii) disclosure, the exact credits wording: "The boss carrier art was generated with AI (FLUX.2 [klein] 9B,
+  Black Forest Labs) and then reviewed and post-processed for this game." Licence column "FLUX Non-Commercial
+  License v2.1", link `https://huggingface.co/black-forest-labs/FLUX.2-klein-9B`.
+- Credits rows beside it: "FLUX.2 VAE / Black Forest Labs · Apache-2.0" (link `https://github.com/black-forest-labs/flux2`)
+  and "Qwen3 / Qwen · Apache-2.0" (link `https://huggingface.co/Qwen/Qwen3-8B`, the 9B's text encoder).
+- §1.c / §4.a: no revenue from the game while FLUX art ships; if that changes, re-render on the Apache-2.0 Qwen route.
+- No FLUX weights in the repository (§1.b Distribution); §8.b termination on notice means re-rendering.
+- Still owed: the operator's signed acknowledgement on the host,
+  `licences/acknowledgements/flux-non-commercial-license-v2.1--black-forest-labs-flux-2-klein-9b.yaml`
+  (`use: non-sale`, `scope: project:demon_attack`), when that gate exists. Shipping stays through `game` only.
+
 Not decided in this round: the Flux-2-Klein-4B **text encoder** (still UNRESOLVED until Lemonade loads BFL's own
 `text_encoder/` files; lemonade-sdk issue drafted by the host for the operator's approval). Duties that follow from the
 approvals: the §2.e(i) review of FLUX output and its (ii) AI disclosure; Krea §4.2 filtering or review; credits lines
@@ -73,7 +94,7 @@ re-checked against the origin repo's own LFS sha256; the table below is the corr
 | Flux-2-Klein-4B | main | `black-forest-labs/FLUX.2-klein-4B`:`flux-2-klein-4b.safetensors` (the origin itself; the Comfy copy has the same LFS sha256 `ec3d4e73…`) | Apache-2.0 | `ca02bc51900ab07789d1b70283329e7137f5af98f5161c23a1c81fc38a4af1fe` | allowed | allowed | No duty for outputs (Apache §4 binds redistribution only); credits line "FLUX.2 [klein] 4B / Black Forest Labs · Apache-2.0" |
 | | text encoder | `Comfy-Org/Flux-2-Klein-4B`:`split_files/text_encoders/qwen_3_4b.safetensors` | **UNRESOLVED**: neither origin (`Qwen/Qwen3-4B`, `black-forest-labs/FLUX.2-klein-4B` `text_encoder/`, both `apache-2.0`) publishes these bytes (§2.6) | Qwen3-4B LICENSE `832dd9e00a68dd83b3c3fb9f5588dad7dcf337a0db50f7d9483f310cd292e92e` | UNRESOLVED | UNRESOLVED: the fix (loading BFL's own `text_encoder/` shards) is an upstream Lemonade recipe change; the host agent is drafting a lemonade-sdk issue for the operator to approve | credits line "Qwen3 / Qwen · Apache-2.0" |
 | | VAE | `Comfy-Org/Flux-2-Klein-4B`:`split_files/vae/flux2-vae.safetensors` | **UNRESOLVED**: the origin bytes are `black-forest-labs/FLUX.2-dev`:`ae.safetensors` (oid match: yes), a **gated** repo tagged `flux-non-commercial-license`; BFL's GitHub README says that file is Apache 2.0 (§2.6) | BFL `flux2` README `435753749320bbb395c15983e63e3dc73936c03f0f1870c628e7bf922c55eef7` | UNRESOLVED | UNRESOLVED | — |
-| Flux-2-Klein-9B (PROPOSED, not downloaded) | main | `unsloth/FLUX.2-klein-9B-GGUF`:`flux-2-klein-9b-Q8_0.gguf` (a GGUF conversion of origin `black-forest-labs/FLUX.2-klein-9B`, gated) | FLUX Non-Commercial License v2.1, `flux-non-commercial-license` (follows the origin's tag; text read from BFL's GitHub copy, §2.5) | `468d9f4332c0c895e9132c035982a40a12750092603a2e910913cb49aa887d3b` | OPERATOR DECIDES: testing is a Non-Commercial Purpose (§1.c (i)/(ii)), but the upstream is gated and on the round-2 OUT list | **OPERATOR DECIDES** (§3: the open question, verbatim clauses) | If used: §2.e(ii) AI disclosure "to the extent required under applicable law"; §2.e(i) filters or review; Attribution Notice (§3.b) only if we distribute the model |
+| Flux-2-Klein-9B (APPROVED for shipped art 2026-11-30, confirmed 2026-12-01; see Operator confirmation) | main | `unsloth/FLUX.2-klein-9B-GGUF`:`flux-2-klein-9b-Q8_0.gguf` (a GGUF conversion of origin `black-forest-labs/FLUX.2-klein-9B`, gated) | FLUX Non-Commercial License v2.1, `flux-non-commercial-license` (follows the origin's tag; text read from BFL's GitHub copy, §2.5) | `468d9f4332c0c895e9132c035982a40a12750092603a2e910913cb49aa887d3b` | OPERATOR DECIDES: testing is a Non-Commercial Purpose (§1.c (i)/(ii)), but the upstream is gated and on the round-2 OUT list | **OPERATOR DECIDES** (§3: the open question, verbatim clauses) | If used: §2.e(ii) AI disclosure "to the extent required under applicable law"; §2.e(i) filters or review; Attribution Notice (§3.b) only if we distribute the model |
 | | text encoder | `unsloth/Qwen3-8B-GGUF`:`Qwen3-8B-Q8_0.gguf` (a GGUF conversion of `Qwen/Qwen3-8B`) | Apache-2.0: a conversion's licence follows the origin model's, `Qwen/Qwen3-8B` (`apache-2.0`, LICENSE read). Byte match is impossible by nature (§2.6) | Qwen3-8B LICENSE `832dd9e00a68dd83b3c3fb9f5588dad7dcf337a0db50f7d9483f310cd292e92e` | allowed | allowed (as a part) | credits line "Qwen3 / Qwen · Apache-2.0" |
 | | VAE | `Comfy-Org/Flux-2-Klein-9B`:`split_files/vae/flux2-vae.safetensors` (the same bytes as the 4B row) | **UNRESOLVED**, as the 4B VAE (origin `FLUX.2-dev`:`ae.safetensors`, gated) | as the 4B VAE | UNRESOLVED | UNRESOLVED | — |
 
