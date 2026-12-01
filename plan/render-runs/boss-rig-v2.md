@@ -185,3 +185,52 @@ Fixed on the way: `finish.lua`'s `L()` returned jq's second value, so `tonumber(
   Flux-2-Klein-9B-GGUF pass (approved for shipped art, f3a91416; its text encoder and VAE origins still to be verified
   by hash). Candidates go to `work/boss-live-1-cands` with a `results.jsonl` for the Ollama judge
   (demon_attack-forge-memo, `work/ollama-judge`).
+
+## Bench 2: Flux-2-Klein-9B, host-side (2026-12-01, doris-windows)
+
+The forge relay's 120 s cap blocks live edits (above), so the host ran the bench-1 bundle directly against Lemonade
+(600 s cap), as for bench 1. Inputs: `work/boss-bench-1` (5bd7fa2b); the forge's re-render of both hulls matches it
+byte for byte (clay, depth, lineart, id sha256). Results: `work/boss-live-1-cands` (8ed81cb,
+`art/bench/boss-bundle-2/results/`, `results.jsonl`, README with the 9B component hashes). 11 of 11 jobs ok.
+(The branch was created upstream; the forge mirror exported it only after a refused push of an ancestor commit
+nudged it; doris is filing the mirror gap.)
+
+| Job | Time (host) |
+|---|---|
+| Flux-2-Klein-9B-GGUF (Q8_0) /images/edits 512², 3 refs, 8 steps, cfg 1, n=1 | 402.8 (with load) / 356.6 / 369.5 / 373.5 s; sd-server peak ≈ 17.6 GB |
+| RealESRGAN-x4plus 512 → 2048 (each 9B result, and the three bench-1 4B candidates not yet upscaled) | 21.7–24.7 s |
+
+9B components (Lemonade `server_models.json`, as downloaded): main `unsloth/FLUX.2-klein-9B-GGUF@6db9b2d0`
+`flux-2-klein-9b-Q8_0.gguf` sha256 68957129…aab4c6; text encoder `unsloth/Qwen3-8B-GGUF@a6adef13` `Qwen3-8B-Q8_0.gguf`
+sha256 0cfbf745…90fe86e (a GGUF re-host of Qwen/Qwen3-8B, Apache-2.0 upstream; a quantised file cannot hash-match the
+origin); VAE `Comfy-Org/vae-text-encorder-for-flux-klein-9b@1138ce88` `flux2-vae.safetensors` sha256 868fe7b3…66ce8f3
+(BFL's own hashes sit behind gated repos: origin not verified yet). Licences: `plan/licences-round-3.md`.
+
+Gate (`v2place` → `v2windows` → `v2gate --windows`, hero view, key #00FF00; forge, 2026-12-01):
+
+| Candidate | IoU | bayL / bayR / core before | after | Gate |
+|---|---|---|---|---|
+| 9B carrier1-thorn s2490001 | 0.982 | 5.13 / 1.84 / 1.02 | 0.00 / 0.00 / 0.00 | pass |
+| 9B carrier1-thorn s2490002 | 0.981 | 6.46 / 6.06 / 4.25 | 0.14 / 0.46 / 0.00 | pass |
+| 9B carrier5-thorn s2490001 | 0.988 | 8.89 / 8.09 / 7.85 | 0.14 / 0.46 / 0.00 | pass |
+| 9B carrier5-thorn s2490002 | 0.988 | 1.68 / 5.14 / 3.40 | 0.62 / 0.47 / 0.00 | pass |
+| 9B carrier1-thorn s2490001 x4 | 0.937 | | 0.19 / 0.09 / 0.00 | fail (IoU) |
+| 9B carrier1-thorn s2490002 x4 | 0.933 | | 0.75 / 1.20 / 0.00 | fail (IoU) |
+| 9B carrier5-thorn s2490001 x4 | 0.987 | | 0.14 / 0.46 / 0.00 | pass |
+| 9B carrier5-thorn s2490002 x4 | 0.970 | | 0.60 / 0.28 / 0.00 | pass |
+| 4B carrier1-thorn s2490002 x4 | 0.855 | | 0.19 / 0.21 / 0.00 | fail (IoU) |
+| 4B carrier5-thorn s2490001 x4 | 0.961 | | 0.14 / 0.46 / 0.00 | pass |
+| 4B carrier5-thorn s2490002 x4 | 0.924 | | 0.00 / 0.00 / 0.00 | fail (IoU) |
+
+- 9B at 512² holds the silhouette better than 4B (IoU 0.981–0.988 against bench 1's 0.951–0.985) at about 3× the time.
+- The x4 upscales lose IoU against their own 512 raws (0.855 against 0.976 for 4B c1 s2490002). The likely cause is
+  RealESRGAN softening the key-green edge into non-key texels that `v2place` counts as silhouette; not checked yet.
+  Next: key the 512 raw, upscale the RGB only, and reuse the 512 alpha scaled, or despill before placing.
+- Sheet: `art/contact/boss-rig-v2-bench2-9b.png` (the four 9B raws, restored, prow crop before and after).
+- Picks (forge, provisional; the operator overrides): **carrier1-thorn 9B s2490001**: the seed the operator liked in
+  4B, the cleanest prow (all anchors 0.00 after the restore), dense thorn and horn detail. **carrier5-thorn 9B
+  s2490002**: violet chitin and ivory spikes closest to the prompt's palette (s2490001 reads grey), IoU 0.988, and
+  its x4 also passes. Both go to the Ollama judge (demon_attack-forge-memo) for a second opinion.
+- Still visible: the restored bay pads read flat (ring gain on its 0.5 floor against the dark prows), as in bench 1.
+- Nothing ships yet: the 9B text-encoder and VAE origins are to be verified (above); the A5000 route
+  (Qwen-Image-Edit-2511 + Lightning, Apache-2.0) is the operator's shippable route.
