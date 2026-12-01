@@ -293,14 +293,17 @@
   function song(move) { return score ? score.move(move || {}) : -2; }
   // --- sample-bank: the score's sample-bank switch (off by default until approved; /console's music panel, ?bank=1).
   function setScoreBank(on) { return score ? score.setBank(!!on) : false; }
-  window.demonAudio = Object.freeze({ unlock, intensity, accent, fleetIntact, mute, pause, resume, sfx, setLevel, powerLayer, song, duck, unduck, setScoreBank, get muted() { return muted; },
+  // --- studio-production: the sampled score's production rung and stage switches ({ rung, off }; ?prod=N, /console).
+  function setScoreProduction(choice) { return score ? score.setProduction(choice || {}) : null; }
+  window.demonAudio = Object.freeze({ unlock, intensity, accent, fleetIntact, mute, pause, resume, sfx, setLevel, powerLayer, song, duck, unduck, setScoreBank, setScoreProduction, get muted() { return muted; },
     get scoreBank() { return !!score?.bankOn; },
+    get scoreProduction() { return score?.production ?? null; },
     get time() { return context?.currentTime ?? -1; },
     get scorePosition() { return score?.position ?? null; },
     get scoreLoading() { return score?.loading ?? Promise.resolve(); },
     get bankLoading() { return score?.bankLoading ?? Promise.resolve(); },
     get levels() { return { ...levels }; },
-    get graph() { return { context, master, music, effects, duck: sidechain, bassTone: score?.toneGraph ?? null }; }, // shared with comms-audio.js
+    get graph() { return { context, master, music, effects, duck: sidechain, bassTone: score?.toneGraph ?? null, production: score?.productionGraph ?? null }; }, // shared with comms-audio.js
     // Read-only diagnostics for browser checks.
     get state() { return { context: context?.state ?? 'none', time: context?.currentTime ?? 0, paused, muted, voices: voices.size, sounding: [...voices].filter(v => !v.released).length,
       levels: { ...levels }, masterGain: master?.gain.value ?? null, musicLevel: musicLevel?.gain.value ?? null, limiter: !!limiter,

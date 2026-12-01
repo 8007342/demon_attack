@@ -252,7 +252,7 @@
   function compSpec(c) {
     if (!c || typeof c !== 'object') return null;
     return { threshold: clamp(c.threshold, -60, 0, -24), knee: clamp(c.knee, 0, 40, 0), ratio: clamp(c.ratio, 1, 20, 2),
-      attack: clamp(c.attack, 0, 1, .01), release: clamp(c.release, .01, 1, .2) };
+      attack: clamp(c.attack, 0, 1, .01), release: clamp(c.release, .01, 1, .2), inputDb: clamp(c.inputDb, -40, 40, 0) };
   }
   function setPath(obj, path, value) {
     const keys = String(path).split('.');
@@ -272,7 +272,9 @@
     const offStages = new Set(offGroups.flatMap(g => spec.groups?.[g] || []));
     const stages = {};
     for (const [name, st] of Object.entries(all)) if (r > 0 && st && Number.isFinite(st.from) && st.from <= r && !offStages.has(name)) stages[name] = st;
-    return { rung: r, name: String(spec.rungs[r]?.name ?? r), stages, all, outputDb: clamp(spec.rungs[r]?.outputDb, -12, 12, 0),
+    // The phone tier's chain is lighter (no room convolver), so it has its own output level per rung.
+    const outputDb = phone && Number.isFinite(spec.phone?.outputDb?.[r]) ? spec.phone.outputDb[r] : spec.rungs[r]?.outputDb;
+    return { rung: r, name: String(spec.rungs[r]?.name ?? r), stages, all, outputDb: clamp(outputDb, -12, 12, 0),
       seed: Number.isFinite(spec.seed) ? spec.seed : 1982, variants: spec.variants || {}, phone: !!phone, off: offGroups,
       key: `${r}|${phone ? 'p' : 'd'}|${offGroups.join(',')}` };
   }
@@ -970,19 +972,21 @@
       const bq = ([type, f, q, db]) => keep(filter(type, f, q, db));
       const series = (from, list) => { let at = from; for (const n of list) if (n) { at.connect(n); at = n; } return at; };
       const pan = v => { const p = keep(node('createStereoPanner')); if (p) p.pan.value = v; return p; };
-      // A compressor and the inverse of its automatic make-up gain (Chromium: (1 / gain at 0 dBFS) ^ 0.6), so every
-      // stage is unity for quiet signals and its level is the data's, not the compressor's.
+      // A compressor between a pad (`inputDb`: the score's buses run hot, and a threshold cannot pass 0 dBFS) and the
+      // inverse of the pad and of its automatic make-up gain (Chromium: (1 / gain at 0 dBFS) ^ 0.6), so every stage is
+      // unity for quiet signals and its level is the data's, not the compressor's.
       const compChain = c => {
         const cs = compSpec(c), k = cs && keep(node('createDynamicsCompressor'));
         if (!k) return [];
         for (const key of ['threshold', 'knee', 'ratio', 'attack', 'release']) if (k[key]) k[key].value = cs[key];
-        return [k, g(dbGain(-.6 * -cs.threshold * (1 - 1 / cs.ratio)))];
+        const makeup = .6 * -cs.threshold * (1 - 1 / cs.ratio);
+        return cs.inputDb ? [g(dbGain(cs.inputDb)), k, g(dbGain(-cs.inputDb - makeup))] : [k, g(dbGain(-makeup))];
       };
       const hallSend = (from, amount) => { if (hall?.conv && amount > 0) { const s = g(amount); from.connect(s); s.connect(hall.conv); } };
       // Master: mix -> glue -> tilt -> the rung's level -> fade -> out (the section trim).
       const mixIn = g(1);
       let m = mixIn;
-      if (S.glue) m = series(m, compChain(S.glue.comp));
+      if (S.glue) { const c = compChain(S.glue.comp); inst.glueComp = c.find(n => n.ratio) || null; m = series(m, c); }
       if (S.tilt) {
         const T = S.tilt, ls = Array.isArray(T.lowShelf) ? T.lowShelf : [120, 0], hs = Array.isArray(T.highShelf) ? T.highShelf : [6000, 0];
         m = series(m, [bq(['highpass', clamp(T.highpass, 10, 200, 30), -3.0103, 0]), bq(['lowshelf', clamp(ls[0], 20, 1000, 120), .7, clamp(ls[1], -12, 12, 0)]),
@@ -999,7 +1003,7 @@
         if (R.convolver !== false) {
           const conv = keep(roomReverb(R));
           if (conv) {
-            roomIn = conv; inst.base.room = clamp(R.wet, 0, 4, .35); inst.roomWet = g(inst.base.room);
+            roomIn = conv; inst.base.room = clamp(R.wet, 0, 8, 3); inst.roomWet = g(inst.base.room);
             conv.connect(inst.roomWet); inst.roomWet.connect(mix);
           }
         } else if (hall?.conv) { roomIn = g(clamp(R.phoneHall, 0, 2, .5)); roomIn.connect(hall.conv); }
@@ -1040,14 +1044,17 @@
         const A = S.amp || {}, D = S.double || {}, two = (v, i, lo, hi, d) => clamp(Array.isArray(v) ? v[i] : v, lo, hi, d[i]);
         const comp = compChain(A.comp);
         if (comp.length) inst.latency.guitar = COMP_LATENCY;
-        inst.gtr = {};
+        inst.gtr = {}; inst.driveIn = {};
         [['guitarL', -1, 0], ['guitarR', 1, 1]].forEach(([role, side, i], k) => {
           const input = g(1), output = g(.42 * dbGain(clamp(A.levelDb, -12, 12, 0)));
-          const c = k === 0 ? comp : compChain(A.comp);
-          series(input, [bq(['highpass', clamp(A.highpass, 20, 400, 110), .7, 0]), ...c, g(clamp(A.input, 0, 8, 3.2)),
+          const c = k === 0 ? comp : compChain(A.comp), driveIn = g(clamp(A.input, 0, 8, 3.2));
+          // A compressor outputs stereo; the side stays mono so its panner pans (not balances) on every tier.
+          driveIn.channelCount = 1; driveIn.channelCountMode = 'explicit'; driveIn.channelInterpretation = 'speakers';
+          inst.driveIn[role] = driveIn;   // the meter's tap: the first shaper's input
+          series(input, [bq(['highpass', clamp(A.highpass, 20, 400, 110), -3.0103, 0]), ...c, driveIn,
             keep(shaper(two(A.drive, i, 1, 30, [5.5, 6.2]), two(A.bias, i, -.3, .3, [.12, -.08]))), g(.9), keep(shaper(clamp(A.drive2, 1, 30, 2.2), 0)),
             ...eqSpec(A.cab).map(bq), bq(['peaking', two(A.presence, i, 500, 8000, [2400, 2900]), .9, clamp(A.presenceDb, -12, 12, 4)]),
-            bq(['lowpass', clamp(A.cabLowpass, 1000, 16000, 5500), .7, 0]), pan(side * clamp(D.pan, 0, 1, .65)), output]).connect(mix);
+            bq(['lowpass', clamp(A.cabLowpass, 1000, 16000, 5500), -3.0103, 0]), pan(side * clamp(D.pan, 0, 1, .65)), output]).connect(mix);
           hallSend(output, .06);
           roomSend(output, clamp(sends.guitar, 0, 1, 0));
           input.owner = inst;
@@ -1070,13 +1077,18 @@
           }
         }
         const kitOut = g(1);
+        let split = sum;
+        // Album: a drum-bus compressor in series before the split (both paths see it, so they stay in phase).
+        if (S.kitComp?.bus) { const bc = compChain(S.kitComp.bus); if (bc.length) { split = series(sum, bc); inst.latency.drums += COMP_LATENCY; inst.kitBusComp = bc.find(n => n.ratio) || null; } }
         if (S.kitComp) {
           const dry = keep(node('createDelay', .05));
-          if (dry) { dry.delayTime.value = COMP_LATENCY; sum.connect(dry); dry.connect(kitOut); inst.latency.drums = COMP_LATENCY; } else sum.connect(kitOut);
+          if (dry) { dry.delayTime.value = COMP_LATENCY; split.connect(dry); dry.connect(kitOut); inst.latency.drums += COMP_LATENCY; } else split.connect(kitOut);
           inst.base.kit = dbGain(clamp(S.kitComp.blendDb, -40, 12, -8));
           inst.kitBlend = g(inst.base.kit);
-          series(sum, [...compChain(S.kitComp.comp), inst.kitBlend]).connect(kitOut);
-        } else sum.connect(kitOut);
+          const kc = compChain(S.kitComp.comp);
+          inst.kitComp = kc.find(n => n.ratio) || null;
+          series(split, [...kc, inst.kitBlend]).connect(kitOut);
+        } else split.connect(kitOut);
         const kitLevel = g(.9 * dbGain(clamp(K.levelDb, -12, 12, 0)));
         kitOut.connect(kitLevel); kitLevel.connect(mix);
         hallSend(kitOut, .1);

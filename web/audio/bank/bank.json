@@ -196,6 +196,7 @@
    "tilt": ["tilt","carve"]
   },
   "phone": {
+   "outputDb": [0,0.67,0.61,0.56,2.5,4.39],
    "set": {
     "amp.comp": null,
     "kit.eqMax": 2,
@@ -208,24 +209,47 @@
    },
    {
     "name": "balanced",
-    "outputDb": 0
+    "outputDb": 0.67
    },
    {
     "name": "band",
-    "outputDb": 0
+    "outputDb": 0.61
    },
    {
     "name": "room",
-    "outputDb": 0
+    "outputDb": 0.56
    },
    {
     "name": "live-room",
-    "outputDb": 0
+    "outputDb": 2.5
    },
    {
     "name": "album",
-    "outputDb": 0,
-    "set": []
+    "outputDb": 4.39,
+    "set": {
+     "glue.comp": {
+      "attack": 0.01,
+      "inputDb": -12,
+      "knee": 0,
+      "ratio": 3,
+      "release": 0.3,
+      "threshold": -8
+     },
+     "kit.levelDb": 10,
+     "kitComp.blendDb": -5,
+     "kitComp.bus": {
+      "attack": 0.002,
+      "inputDb": -12,
+      "knee": 0,
+      "ratio": 6,
+      "release": 0.1,
+      "threshold": -22
+     },
+     "room.sends.drums": 0.8,
+     "tilt.highShelf": [6000,3],
+     "tilt.highpass": 40,
+     "tilt.lowShelf": [100,-2.5]
+    }
    }
   ],
   "schema": "demon-attack.bank-production/v1",
@@ -238,19 +262,13 @@
      ["peaking",400,1.2,-5]
     ],
     "cabLowpass": 7500,
-    "comp": {
-     "attack": 0.005,
-     "knee": 0,
-     "ratio": 2.5,
-     "release": 0.15,
-     "threshold": -24
-    },
+    "comp": null,
     "drive": [5.5,6.2],
     "drive2": 2.2,
     "from": 2,
-    "highpass": 100,
+    "highpass": 150,
     "input": 3.2,
-    "levelDb": 4,
+    "levelDb": 0.5,
     "presence": [2400,2900],
     "presenceDb": 4
    },
@@ -270,7 +288,7 @@
     "levelDb": 0.6,
     "maxShift": 3,
     "otherRoot": true,
-    "pan": 0.85,
+    "pan": 0.9,
     "spreadMs": {
      "L": [0,4],
      "R": [3,12]
@@ -283,10 +301,11 @@
    "glue": {
     "comp": {
      "attack": 0.03,
+     "inputDb": -12,
      "knee": 0,
      "ratio": 2,
      "release": 0.2,
-     "threshold": -20
+     "threshold": -8
     },
     "from": 4
    },
@@ -319,14 +338,14 @@
    "kit": {
     "eqMax": 3,
     "from": 2,
-    "levelDb": 0,
+    "levelDb": 3,
     "pieces": {
      "cymbals": {
       "eq": [
        ["highpass",300,-3.01],
        ["highshelf",9000,0.7,2]
       ],
-      "gainDb": 5,
+      "gainDb": 3,
       "keys": [49,51,52,53,55,57,59],
       "pan": {
        "49": -0.45,
@@ -343,9 +362,9 @@
        ["highpass",300,-3.01],
        ["highshelf",8000,0.7,2]
       ],
-      "gainDb": 5,
+      "gainDb": 3,
       "keys": [42,44,46],
-      "pan": -0.35
+      "pan": -0.5
      },
      "kick": {
       "eq": [
@@ -387,10 +406,11 @@
     "blendDb": -8,
     "comp": {
      "attack": 0.003,
+     "inputDb": -12,
      "knee": 0,
      "ratio": 10,
      "release": 0.15,
-     "threshold": -30
+     "threshold": -20
     },
     "from": 4
    },
@@ -402,12 +422,12 @@
     "seconds": 0.45,
     "seed": 1983,
     "sends": {
-     "bass": 0.05,
-     "drums": 0.3,
-     "guitar": 0.12
+     "bass": 0.08,
+     "drums": 0.5,
+     "guitar": 0.2
     },
     "tail": 0.5,
-    "wet": 0.35
+    "wet": 3
    },
    "tilt": {
     "from": 1,
@@ -418,7 +438,7 @@
   },
   "variants": {
    "c": {
-    "hallDb": 1.5,
+    "hallDb": 3,
     "padDb": 1.5
    },
    "coda": {
