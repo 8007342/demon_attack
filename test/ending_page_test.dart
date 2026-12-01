@@ -189,6 +189,15 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Demucs, Alexandre Défossez'), findsOneWidget);
+    // FLUX Non-Commercial License v2.1 §2.e(ii): the AI disclosure, verbatim.
+    expect(
+      find.textContaining(
+        'The boss carrier art was generated with AI (FLUX.2 [klein] 9B, '
+        'Black Forest Labs) and then reviewed and post-processed for this '
+        'game.',
+      ),
+      findsOneWidget,
+    );
     for (final name in ['Flutter', 'Flame', 'Blender', 'ComfyUI', 'OpenSpec']) {
       expect(find.text(name), findsWidgets, reason: name);
     }
