@@ -1,0 +1,107 @@
+{
+  "comment": "The bands that inspired the score's sound, for the credits page (credits-inspirations). Edit here, then run `lua tools/generate_credits.lua` (assets/credits.json). One block per band: `influence` (one or two sentences), `features` (what it shaped and where it lives in our pipeline: `where` names the file or stage), `sources` (the articles the features rest on; `status` is the provenance state per CLAUDE.md section 8: `read` or `snippet`, shown as a small mark). Operator, 2026-12-01: DragonForce first, then Sabaton, Sonata Arctica, Within Temptation and Disturbed. Inspiration only: no recording, sample, melody or lyric of theirs is used, and every score note is original project work.",
+  "title": "Inspired by",
+  "note": "The bands below inspired how our score is arranged and produced. No recording, sample, melody or lyric of theirs is used: every note and every sound in the game is original project work, and the game is not affiliated with or endorsed by them. Sources marked * were read from search excerpts only.",
+  "bands": [
+    {
+      "name": "DragonForce",
+      "url": "https://dragonforce.com/",
+      "influence": "The operator's first reference: speed, virtuosity and long crescendos, produced tight and huge.",
+      "features": [
+        {
+          "title": "Pacing and twin leads",
+          "how": "Ringfall's melodic power metal at 160 BPM, gallop chords and leads in thirds; long build-ups into carrier fights.",
+          "where": "art/music/soundtrack/song-map.json · battle-metal-radio-rework"
+        },
+        {
+          "title": "Album production as the default",
+          "how": "The sampled score's top rung, \"album\": double-tracked rhythm guitars cut low (80-150 Hz) and high (8-12 kHz), little compression on high-gain guitars, a bus-compressed kit.",
+          "where": "studio-production · art/music/bank/production.json"
+        }
+      ],
+      "sources": [
+        {"org": "DragonForce", "title": "Valley of the Damned (credits)", "url": "https://dragonforce.com/release/valley-of-the-damned/", "status": "snippet"},
+        {"org": "DragonForce", "title": "Maximum Overload (credits)", "url": "https://dragonforce.com/release/maximum-overload/", "status": "snippet"},
+        {"org": "Nail The Mix", "title": "How Jens Bogren Mixes Modern Metal", "url": "https://nailthemix.com/jens-bogren", "status": "snippet"},
+        {"org": "Nail The Mix", "title": "Guitar mixing FAQs", "url": "https://nailthemix.com/guitar-mixing-faqs", "status": "snippet"}
+      ]
+    },
+    {
+      "name": "Sabaton",
+      "url": "https://www.sabaton.net/",
+      "influence": "Battle anthems: a choir and a keyboard wall over a march, mastered dense.",
+      "features": [
+        {
+          "title": "Choir and keys over the march",
+          "how": "The fleet march and the brood choir sit as a wall behind the band, not in front of it.",
+          "where": "art/music/bank/choir-recipe.json · studio-production (hall and choir sends)"
+        },
+        {
+          "title": "Density target",
+          "how": "Their CD masters measure DR4-DR6; our album rung aims at the dense end (about DR6) without ever touching the game's limiter.",
+          "where": "studio-production (production targets)"
+        }
+      ],
+      "sources": [
+        {"org": "MusicBrainz", "title": "Carolus Rex (recording credits)", "url": "https://mb.videolan.org/recording/32675310-593a-4d0e-bf72-79b4f74d6176", "status": "snippet"},
+        {"org": "Dynamic Range Database", "title": "Sabaton album entries", "url": "https://dr.loudness-war.info/", "status": "snippet"}
+      ]
+    },
+    {
+      "name": "Sonata Arctica",
+      "url": "https://www.sonataarctica.info/",
+      "influence": "Fast keyboards locked in unison with the guitars.",
+      "features": [
+        {
+          "title": "Keys and guitar unisons",
+          "how": "Leads doubled by organ and keys, each carved into its own band so the unison reads as one bright line.",
+          "where": "studio-production (per-role EQ carving)"
+        }
+      ],
+      "sources": [
+        {"org": "Sonata Arctica", "title": "Silence (album credits)", "url": "https://sonataarctica.info/?p=2088", "status": "snippet"}
+      ]
+    },
+    {
+      "name": "Within Temptation",
+      "url": "https://www.within-temptation.com/",
+      "influence": "An orchestra and choir blended with a metal band in a real hall.",
+      "features": [
+        {
+          "title": "The hall behind the band",
+          "how": "Orchestra and choir placed first, the band balanced against them; the hall is a short, time-aligned space with modest pre-delay, not a wash.",
+          "where": "studio-production (room and hall)"
+        },
+        {
+          "title": "Gentle glue",
+          "how": "The score's bus compressor uses a low ratio and a long attack, as their live album's master did.",
+          "where": "studio-production (band glue)"
+        }
+      ],
+      "sources": [
+        {"org": "Sound On Sound", "title": "Within Temptation: Producing Black Symphony", "url": "https://www.soundonsound.com/people/within-temptation-producing-black-symphony", "status": "read"}
+      ]
+    },
+    {
+      "name": "Disturbed",
+      "url": "https://www.disturbed1.com/",
+      "influence": "Tight, drop-tuned rhythm guitars and a punchy kick and snare.",
+      "features": [
+        {
+          "title": "Tight low guitars",
+          "how": "The Hollow's drop-C crawl; tape-style saturation and trimmed lows and highs on the rhythm guitars.",
+          "where": "studio-production (guitar amp) · art/music/soundtrack/song-map.json"
+        },
+        {
+          "title": "Punchy kit",
+          "how": "Kick click at 4-12 kHz, snare body at 150-250 Hz, a compressed room under the snare.",
+          "where": "studio-production (drum sub-buses, parallel kit compression)"
+        }
+      ],
+      "sources": [
+        {"org": "AudioTechnology", "title": "Forging Metal Guitars", "url": "https://www.audiotechnology.com/", "status": "snippet"},
+        {"org": "Nail The Mix", "title": "Parallel compression", "url": "https://nailthemix.com/parallel-compression", "status": "snippet"}
+      ]
+    }
+  ]
+}

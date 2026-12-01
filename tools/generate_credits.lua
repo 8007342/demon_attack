@@ -201,6 +201,28 @@ local sections={
  {title='Third-party licences',degree='licences',entries=licences},
  {title='Sample libraries (coming)',degree='samples',entries=samples},
 }
+-- --- credits-inspirations: the bands that inspired the score's sound (art/music/inspirations.json, operator
+-- 2026-12-01), one block per band with what it shaped in our pipelines and the articles that rest on.
+do
+ local ok,raw=pcall(read,{'jq','-c','.','art/music/inspirations.json'})
+ if ok and raw~='' then
+  local ok2,rows=pcall(read,{'jq','-r',[=[.bands[]|[.name,(.url//""),.influence,
+   ([.features[]|[.title,.how,(.where//"")]|join("\u001f")]|join("\u001e")),
+   ([.sources[]|[.org,.title,.url,.status]|join("\u001f")]|join("\u001e"))]|join("\u001d")]=],'art/music/inspirations.json'})
+  local function split(str,sep)local out={};for part in (str..sep):gmatch('(.-)'..sep)do out[#out+1]=part end;return out end
+  local bands={}
+  for _,row in ipairs(ok2 and lines(rows)or{})do
+   local c=split(row,'\29')
+   local feats,srcs={},{}
+   for _,x in ipairs(split(c[4],'\30'))do local t=split(x,'\31');feats[#feats+1]={title=t[1],how=t[2],where=t[3]~=''and t[3]or nil}end
+   for _,x in ipairs(split(c[5],'\30'))do local t=split(x,'\31');srcs[#srcs+1]={org=t[1],title=t[2],url=t[3],status=t[4]}end
+   bands[#bands+1]={name=c[1],url=c[2]~=''and c[2]or nil,influence=c[3],features=feats,sources=srcs}
+  end
+  local meta=read({'jq','-r','[.title,.note]|join("\\u001d")','art/music/inspirations.json'})
+  local m=split(meta,'\29')
+  if #bands>0 then sections[#sections+1]={title=m[1],degree='inspirations',note=m[2],entries=bands}end
+ end
+end
 for _,g in ipairs(projects)do sections[#sections+1]=g end
 for _,s in ipairs({
  {title='Built with',degree='direct',entries=sdks},
