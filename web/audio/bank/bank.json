@@ -186,6 +186,271 @@
    "zones": 2
   }
  ],
+ "production": {
+  "default": 5,
+  "groups": {
+   "glue": ["glue"],
+   "gtr": ["double","amp"],
+   "kit": ["kit","kitComp"],
+   "room": ["room","hall"],
+   "tilt": ["tilt","carve"]
+  },
+  "phone": {
+   "set": {
+    "amp.comp": null,
+    "kit.eqMax": 2,
+    "room.convolver": false
+   }
+  },
+  "rungs": [
+   {
+    "name": "raw"
+   },
+   {
+    "name": "balanced",
+    "outputDb": 0
+   },
+   {
+    "name": "band",
+    "outputDb": 0
+   },
+   {
+    "name": "room",
+    "outputDb": 0
+   },
+   {
+    "name": "live-room",
+    "outputDb": 0
+   },
+   {
+    "name": "album",
+    "outputDb": 0,
+    "set": []
+   }
+  ],
+  "schema": "demon-attack.bank-production/v1",
+  "seed": 1982,
+  "stages": {
+   "amp": {
+    "bias": [0.12,-0.08],
+    "cab": [
+     ["highpass",80,-3.01],
+     ["peaking",400,1.2,-5]
+    ],
+    "cabLowpass": 7500,
+    "comp": {
+     "attack": 0.005,
+     "knee": 0,
+     "ratio": 2.5,
+     "release": 0.15,
+     "threshold": -24
+    },
+    "drive": [5.5,6.2],
+    "drive2": 2.2,
+    "from": 2,
+    "highpass": 100,
+    "input": 3.2,
+    "levelDb": 4,
+    "presence": [2400,2900],
+    "presenceDb": 4
+   },
+   "carve": {
+    "buses": {
+     "clean": [
+      ["highpass",150,-3.01]
+     ],
+     "pad": [
+      ["highpass",180,-3.01]
+     ]
+    },
+    "from": 1
+   },
+   "double": {
+    "from": 2,
+    "levelDb": 0.6,
+    "maxShift": 3,
+    "otherRoot": true,
+    "pan": 0.85,
+    "spreadMs": {
+     "L": [0,4],
+     "R": [3,12]
+    }
+   },
+   "echo": {
+    "beats": 0.75,
+    "from": 1
+   },
+   "glue": {
+    "comp": {
+     "attack": 0.03,
+     "knee": 0,
+     "ratio": 2,
+     "release": 0.2,
+     "threshold": -20
+    },
+    "from": 4
+   },
+   "hall": {
+    "from": 3,
+    "predelay": 0.022,
+    "return": [
+     ["highpass",250,-3.01],
+     ["lowpass",7000,-3.01]
+    ],
+    "returnDb": 0
+   },
+   "human": {
+    "cents": {
+     "drums": 6
+    },
+    "from": 2,
+    "levelDb": {
+     "drums": 0.5
+    },
+    "ms": {
+     "bass": 3,
+     "cymbals": 5,
+     "hats": 5,
+     "kick": 3,
+     "snare": 3,
+     "toms": 4
+    }
+   },
+   "kit": {
+    "eqMax": 3,
+    "from": 2,
+    "levelDb": 0,
+    "pieces": {
+     "cymbals": {
+      "eq": [
+       ["highpass",300,-3.01],
+       ["highshelf",9000,0.7,2]
+      ],
+      "gainDb": 5,
+      "keys": [49,51,52,53,55,57,59],
+      "pan": {
+       "49": -0.45,
+       "51": 0.35,
+       "52": 0.55,
+       "53": 0.3,
+       "55": -0.25,
+       "57": 0.45,
+       "59": 0.35
+      }
+     },
+     "hats": {
+      "eq": [
+       ["highpass",300,-3.01],
+       ["highshelf",8000,0.7,2]
+      ],
+      "gainDb": 5,
+      "keys": [42,44,46],
+      "pan": -0.35
+     },
+     "kick": {
+      "eq": [
+       ["highpass",40,-3.01],
+       ["peaking",60,1,-2],
+       ["highshelf",5000,0.7,4]
+      ],
+      "gainDb": 0,
+      "keys": [35,36],
+      "pan": 0
+     },
+     "snare": {
+      "eq": [
+       ["peaking",200,1.2,1.5],
+       ["highshelf",5000,0.7,3]
+      ],
+      "gainDb": 1,
+      "keys": [37,38,40],
+      "pan": 0
+     },
+     "toms": {
+      "eq": [
+       ["peaking",4000,1,2]
+      ],
+      "gainDb": 0,
+      "keys": [41,43,45,47,48,50],
+      "pan": {
+       "41": 0.35,
+       "43": 0.25,
+       "45": 0.05,
+       "47": -0.05,
+       "48": -0.2,
+       "50": -0.3
+      }
+     }
+    }
+   },
+   "kitComp": {
+    "blendDb": -8,
+    "comp": {
+     "attack": 0.003,
+     "knee": 0,
+     "ratio": 10,
+     "release": 0.15,
+     "threshold": -30
+    },
+    "from": 4
+   },
+   "room": {
+    "convolver": true,
+    "early": 6,
+    "from": 3,
+    "phoneHall": 0.5,
+    "seconds": 0.45,
+    "seed": 1983,
+    "sends": {
+     "bass": 0.05,
+     "drums": 0.3,
+     "guitar": 0.12
+    },
+    "tail": 0.5,
+    "wet": 0.35
+   },
+   "tilt": {
+    "from": 1,
+    "highShelf": [6000,2],
+    "highpass": 30,
+    "lowShelf": [120,-1.5]
+   }
+  },
+  "variants": {
+   "c": {
+    "hallDb": 1.5,
+    "padDb": 1.5
+   },
+   "coda": {
+    "hallDb": 2,
+    "padDb": 1
+   },
+   "credits": {
+    "hallDb": 2,
+    "padDb": 1
+   },
+   "defeat": {
+    "hallDb": 1.5,
+    "padDb": 1
+   },
+   "e": {
+    "hallDb": 1,
+    "padDb": 1
+   },
+   "h": {
+    "hallDb": 2,
+    "roomDb": 1
+   },
+   "k": {
+    "kitDb": 1.5
+   },
+   "menu": {
+    "hallDb": 2,
+    "padDb": 1
+   },
+   "r": []
+  }
+ },
  "rate": 48000,
  "roles": {
   "bass": {

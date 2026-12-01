@@ -219,6 +219,73 @@
     return latencies.get(key);
   }
 
+  // --- studio-production: the sampled score's production chain (openspec/changes/studio-production). It is data
+  // (bank.json `production`, packed by tools/bank/bank_build.lua from art/music/bank/production.json): rungs 0 (raw) to
+  // 5 (album), each adding stages; `set` overrides by path per rung, `phone.set` on the phone tier; five groups the
+  // console can switch off. Rung 0, or the bank off, builds nothing: the score renders exactly as without it.
+  // `?prod=<0-5>` decides the rung for one page load, else the stored choice, else the data's `default`.
+  const PROD_KEY = 'demonAttack.scoreProduction';
+  const PROD_GROUPS = ['gtr', 'kit', 'room', 'glue', 'tilt'];
+  const COMP_LATENCY = .006;   // DynamicsCompressorNode's look-ahead (Chromium and the offline renderer)
+  function prodChoice() {
+    let rung = null, off = [];
+    try {
+      const q = String(window.location?.search || '').match(/[?&]prod=(\d)/);
+      if (q) rung = Number(q[1]);
+    } catch { /* no location */ }
+    try {
+      const v = JSON.parse(window.localStorage?.getItem(PROD_KEY) || 'null');
+      if (v && typeof v === 'object') {
+        if (rung === null && Number.isInteger(v.rung)) rung = v.rung;
+        if (Array.isArray(v.off)) off = v.off.filter(g => PROD_GROUPS.includes(g));
+      }
+    } catch { /* denied storage or a bad value */ }
+    return { rung, off };
+  }
+  const dbGain = db => 10 ** (db / 20);
+  // [type, Hz, Q, dB] as the bass tone's lists: a pass filter's Q in dB (Butterworth -3.01), any other type's linear.
+  function eqSpec(list, max = 6) {
+    const pass = type => type === 'lowpass' || type === 'highpass';
+    return Array.isArray(list) ? list.slice(0, max).filter(Array.isArray).map(([type, f, q, db]) => [String(type), clamp(f, 20, 20000, 1000),
+      pass(type) ? clamp(q, -12, 12, -3.0103) : clamp(q, .1, 12, .7), clamp(db, -12, 12, 0)]) : [];
+  }
+  function compSpec(c) {
+    if (!c || typeof c !== 'object') return null;
+    return { threshold: clamp(c.threshold, -60, 0, -24), knee: clamp(c.knee, 0, 40, 0), ratio: clamp(c.ratio, 1, 20, 2),
+      attack: clamp(c.attack, 0, 1, .01), release: clamp(c.release, .01, 1, .2) };
+  }
+  function setPath(obj, path, value) {
+    const keys = String(path).split('.');
+    let o = obj;
+    for (const k of keys.slice(0, -1)) { if (!o[k] || typeof o[k] !== 'object') o[k] = {}; o = o[k]; }
+    o[keys[keys.length - 1]] = value;
+  }
+  // The resolved chain for a rung: { rung, name, stages (the active ones), all (every stage, resolved), outputDb,
+  // seed, variants, key }, or null without production data.
+  function productionSpec(spec, rung, { phone = false, off = [] } = {}) {
+    if (!spec || !Array.isArray(spec.rungs) || !spec.rungs.length || !spec.stages || typeof spec.stages !== 'object') return null;
+    const r = Math.max(0, Math.min(spec.rungs.length - 1, Math.round(Number(rung) || 0)));
+    const all = JSON.parse(JSON.stringify(spec.stages));
+    for (let i = 0; i <= r; i++) for (const [path, v] of Object.entries(spec.rungs[i]?.set || {})) setPath(all, path, v);
+    if (phone) for (const [path, v] of Object.entries(spec.phone?.set || {})) setPath(all, path, v);
+    const offGroups = (Array.isArray(off) ? off : []).filter(g => PROD_GROUPS.includes(g)).sort();
+    const offStages = new Set(offGroups.flatMap(g => spec.groups?.[g] || []));
+    const stages = {};
+    for (const [name, st] of Object.entries(all)) if (r > 0 && st && Number.isFinite(st.from) && st.from <= r && !offStages.has(name)) stages[name] = st;
+    return { rung: r, name: String(spec.rungs[r]?.name ?? r), stages, all, outputDb: clamp(spec.rungs[r]?.outputDb, -12, 12, 0),
+      seed: Number.isFinite(spec.seed) ? spec.seed : 1982, variants: spec.variants || {}, phone: !!phone, off: offGroups,
+      key: `${r}|${phone ? 'p' : 'd'}|${offGroups.join(',')}` };
+  }
+  // A seeded hash in [0, 1) of its parts: humanisation is a function of the seed, the section, the track and the note,
+  // so a loop repeats identically and a re-entry is deterministic.
+  function hash01(...parts) {
+    const s = parts.join('|');
+    let h = 2166136261;
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+    h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); h ^= h >>> 15;
+    return (h >>> 0) / 4294967296;
+  }
+
   function create(host) {
     // host: { input(), lifeLoss: [names] }
     let manifest = null, failed = false, context = null, out = null, wanted = null, loadError = null, fx = null;
@@ -232,7 +299,8 @@
     let scheduledUntil = 0, segment = 0, slipped = 0, stolen = 0;
     const voices = new Set(), moveLog = [], stingLog = [], lastSting = new Map();
     const trackGains = new Map(), buses = {};
-    let bassPost = null, toneGraph = null;   // bass-tone: the sampled bass's chain, once the bank brings one
+    let bassPost = null, toneGraph = null;
+    let mix = null, hall = null, leadDelay = null;   // studio-production: the bus sum, the hall's nodes, the lead's echo   // bass-tone: the sampled bass's chain, once the bank brings one
     const cap = phoneClass() ? 32 : 48;
 
     function phoneClass() {
@@ -268,7 +336,8 @@
     // file or key is 0 dB: the score plays as written.
     // With the bank on, the trims measured on the sampled score (mix-trim.json `bank`), when the file has them.
     let trimFile = null, trims = null, trimDb = 0;
-    const pickTrims = () => { trims = (bankOn && trimFile?.bank?.trims) || trimFile?.trims || null; };
+    // --- studio-production: a rung measured by trim.mjs has its own block (`bank.rungs[rung]`); other rungs use rung 0's.
+    const pickTrims = () => { trims = (bankOn && (trimFile?.bank?.rungs?.[String(prod?.cfg.rung ?? 0)]?.trims || trimFile?.bank?.trims)) || trimFile?.trims || null; };
     const trimFetch = Promise.resolve().then(() => fetch(new URL('mix-trim.json', root)))
       .then(r => (r.ok ? r.json() : null)).catch(() => null);
     // --- score-sampler: the CC0 sample bank (design §12.9). bank.json is tiny; the sprites load after attach().
@@ -346,7 +415,7 @@
       for (const [name, gain] of trackGains) {
         const on = next.has(name), was = audible.has(name);
         if (on === was) continue;
-        for (const g of gain.sampled ? [gain, gain.sampled] : [gain]) {
+        for (const g of [...(gain.sampled ? [gain, gain.sampled] : [gain]), ...(gain.twins ? gain.twins.values() : [])]) {
           g.gain.cancelScheduledValues?.(at);
           g.gain.setValueAtTime(on ? 0 : 1, at);
           g.gain.linearRampToValueAtTime(on ? 1 : 0, at + (on ? .02 : .06));
@@ -436,22 +505,25 @@
         high.connect(fold); fold.connect(mono); mono.connect(host.input());
         fx = { low, high, stereo, mono, on: false };
       } else out.connect(host.input());
+      // --- studio-production: the role buses sum into `mix`; at rung 0 it feeds `out` (the trim) directly.
+      mix = gainNode(1); mix.connect(out);
       const wet = gainNode(.32), room = reverb(phoneClass() ? 1.1 : 1.7);
-      if (room) chain(room, wet, out);
+      if (room) chain(room, wet, mix);
+      hall = { conv: room, wet };
       const send = (from, amount) => { if (room) { const g = gainNode(amount); from.connect(g); g.connect(room); } };
       const pan = value => { const p = node('createStereoPanner'); if (p) p.pan.value = value; return p; };
       // Drums: dry, with a little room.
-      buses.drums = gainNode(.9); buses.drums.connect(out); send(buses.drums, .1);
+      buses.drums = gainNode(.9); buses.drums.connect(mix); send(buses.drums, .1);
       // Bass: light drive, then a low-pass blend.
       buses.bass = gainNode(.8);
-      chain(buses.bass, shaper(1.6, .08), filter('lowpass', 2800, .8), gainNode(.9), out);
+      chain(buses.bass, shaper(1.6, .08), filter('lowpass', 2800, .8), gainNode(.9), mix);
       // --- bank-fidelity: the sampled bass skips the drive. Growlybass is a DI recording, and its role level (3.7, to
       // match the synth's loudness) drove this shaper three times hotter than the synth does: THD+N -7.6 dB across the
       // stage, against the synth's -22.6 dB (design §12.11). Its own bus has the same gains; the bank brings its
       // amp chain (bass-tone, design §12.12: installTone()), with every stage bounded below the old drive.
       buses.bassSampled = gainNode(.8);
       bassPost = gainNode(.9);
-      chain(buses.bassSampled, bassPost, out);
+      chain(buses.bassSampled, bassPost, mix);
       // Guitars: pre-EQ -> two gain stages through tanh shapers -> a cabinet of filters (high-pass 80 Hz, a notch
       // near 400 Hz, presence at 2-3 kHz, low-pass 5.5 kHz) -> left and right doubles with different curves.
       const guitar = (side, drive, bias, presence) => {
@@ -459,7 +531,7 @@
         const output = gainNode(.42);
         chain(input, filter('highpass', 110, .7), gainNode(3.2), shaper(drive, bias), gainNode(.9), shaper(2.2, 0),
           filter('highpass', 80, .7), filter('peaking', 400, 1.2, -5), filter('peaking', presence, .9, 4),
-          filter('lowpass', 5500, .7), pan(side), output, out);
+          filter('lowpass', 5500, .7), pan(side), output, mix);
         send(output, .06);
         return input;
       };
@@ -468,21 +540,22 @@
       // Lead: medium drive, a cabinet, a dotted-eighth echo and room.
       buses.lead = gainNode(1);
       const leadOut = gainNode(.32);
-      chain(buses.lead, gainNode(2), shaper(3, .05), filter('peaking', 1800, 1, 3), filter('lowpass', 5200, .7), leadOut, out);
+      chain(buses.lead, gainNode(2), shaper(3, .05), filter('peaking', 1800, 1, 3), filter('lowpass', 5200, .7), leadOut, mix);
       const delay = node('createDelay', 1);
       if (delay) {
+        leadDelay = delay;
         delay.delayTime.value = .3;
         const fb = gainNode(.28), dwet = gainNode(.16);
-        leadOut.connect(delay); delay.connect(fb); fb.connect(delay); delay.connect(dwet); dwet.connect(out);
+        leadOut.connect(delay); delay.connect(fb); fb.connect(delay); delay.connect(dwet); dwet.connect(mix);
       }
       send(leadOut, .22);
       // Pads and the clean guitar: dry plus a long room.
-      buses.pad = gainNode(.5); buses.pad.connect(out); send(buses.pad, .45);
-      buses.clean = gainNode(.5); buses.clean.connect(out); send(buses.clean, .35);
-      buses.perc = gainNode(.7); buses.perc.connect(out); send(buses.perc, .3);
+      buses.pad = gainNode(.5); buses.pad.connect(mix); send(buses.pad, .45);
+      buses.clean = gainNode(.5); buses.clean.connect(mix); send(buses.clean, .35);
+      buses.perc = gainNode(.7); buses.perc.connect(mix); send(buses.perc, .3);
       buses.sting = gainNode(1);
       // demon-choir: the grunts and war cries, dry and close with a little of the room (the brood drones use the pads').
-      buses.voice = gainNode(.8); buses.voice.connect(out); send(buses.voice, .18);
+      buses.voice = gainNode(.8); buses.voice.connect(mix); send(buses.voice, .18);
     }
     const roleBus = { drums: 'drums', bass: 'bass', guitarL: 'guitarL', guitarR: 'guitarR', lead: 'lead', clean: 'clean',
       organ: 'pad', strings: 'pad', brass: 'pad', choir: 'pad', timpani: 'perc', bells: 'perc', uke: 'clean',
@@ -560,9 +633,9 @@
     const tomHz = { 41: 82, 43: 98, 45: 116, 47: 134, 48: 156, 50: 182 };
     // The seam for the sample bank: role, pitch, velocity -> a voice into `dest`. A bank zone when the note's track
     // may sample (`sample`) and its zone has decoded, else synthesis.
-    function makeVoice(role, pitch, vel, at, dur, dest, sample = true) {
+    function makeVoice(role, pitch, vel, at, dur, dest, sample = true, pr = null) {
       if (bankOn && bank && sample) {
-        const voice = sampleVoice(role, pitch, vel, at, dur, dest);
+        const voice = sampleVoice(role, pitch, vel, at, dur, dest, pr);
         if (voice) return voice;
       }
       if (sampledOnly(role)) return null;   // demon-choir: no synth voice; the note rests until its zone decodes
@@ -720,6 +793,7 @@
         if (!inst) continue;
         const keys = z.keys || Array.from({ length: z.hi - z.lo + 1 }, (_, i) => z.lo + i);
         for (const k of keys) { if (!inst.byPitch.has(k)) inst.byPitch.set(k, []); inst.byPitch.get(k).push(z); }
+        if (z.root != null) { if (!inst.byRoot) inst.byRoot = new Map(); if (!inst.byRoot.has(z.root)) inst.byRoot.set(z.root, []); inst.byRoot.get(z.root).push(z); }
       }
       const sprites = spec.sprites.filter(s => !phone || s.phone);
       const budget = phone ? spec.budgets?.decodedPhone ?? 16e6 : spec.budgets?.decodedDesktop ?? 41e6;
@@ -750,7 +824,7 @@
     }
     // A decoded zone of `inst` for pitch and velocity: the velocity layer that contains it (else the nearest one
     // decoded), cycling its round robins.
-    function zoneFor(inst, pitch, vel) {
+    function zoneFor(inst, pitch, vel, shift = 0) {
       const list = inst.byPitch.get(pitch);
       if (!list) return null;
       let best = null, bestDistance = Infinity;
@@ -762,30 +836,50 @@
       if (!best) return null;
       const layer = list.filter(z => bank.buffers.has(z.sprite) && z.vlo === best.vlo && z.vhi === best.vhi && (z.root ?? z.keys?.[0]) === (best.root ?? best.keys?.[0]));
       if (layer.length < 2) return best;
-      const key = `${inst.id}:${best.root ?? best.keys[0]}:${best.vlo}`, n = bank.rr.get(key) || 0;
+      const key = `${inst.id}:${best.root ?? best.keys[0]}:${best.vlo}${shift ? ':R' : ''}`, n = bank.rr.get(key) || 0;
       bank.rr.set(key, n + 1);
-      return layer[n % layer.length];
+      return layer[(n + shift) % layer.length];
+    }
+    // --- studio-production: the right guitar of a double plays another recording: the decoded zone of the
+    // next-nearest root within `maxShift` semitones (its own round robin), else the same root's opposite round robin.
+    function zoneAlt(inst, pitch, vel, maxShift) {
+      const list = inst.byPitch.get(pitch);
+      if (!list) return null;
+      const home = list[0].root;
+      if (home != null && inst.byRoot) {
+        const roots = [...inst.byRoot.keys()].filter(r => r !== home && Math.abs(pitch - r) <= maxShift)
+          .sort((a, b) => Math.abs(pitch - a) - Math.abs(pitch - b) || b - a);
+        for (const r of roots) {
+          const zs = inst.byRoot.get(r).filter(z => bank.buffers.has(z.sprite) && vel >= z.vlo && vel <= z.vhi);
+          if (!zs.length) continue;
+          const key = `${inst.id}:${r}:${zs[0].vlo}:alt`, n = bank.rr.get(key) || 0;
+          bank.rr.set(key, n + 1);
+          return zs[n % zs.length];
+        }
+      }
+      return zoneFor(inst, pitch, vel, 1);
     }
     // A sampled voice, or null (no instrument, or a tone's zone not decoded yet: the synth plays the note).
-    function sampleVoice(role, pitch, vel, at, dur, dest) {
+    function sampleVoice(role, pitch, vel, at, dur, dest, pr = null) {
       const inst = instrumentFor(role, pitch, vel, dur);
       if (!inst) return null;
       const spec = bank.roles[role] || {}, tones = role === 'drums' ? [0] : spec.chord || [0];
       const zones = [];
       for (const t of tones) {
-        const z = zoneFor(inst, pitch + t, vel);
+        const z = pr?.alt ? zoneAlt(inst, pitch + t, vel, pr.alt) : zoneFor(inst, pitch + t, vel);
         if (!z) { bankState.synth++; return null; }
         zones.push(z);
       }
       bankState.sampled++;
-      const v = vel / 127, frame = voiceFrame(dest.sampled || dest, at);
+      const v = vel / 127, frame = voiceFrame(pr?.input ? twin(dest, pr.input) : dest.sampled || dest, at);
       // Palm-muted guitar (velocity <= 92) keeps the synth's darker pre-amp colour; the staccato zones damp it.
       const input = (role === 'guitarL' || role === 'guitarR') && vel <= 92 ? perNoteFilter(frame, 'lowpass', 1800, .9) : frame.env;
       let stopAt = Infinity, looped = false;
       zones.forEach((z, i) => {
         const buffer = bank.buffers.get(z.sprite), src = context.createBufferSource();
         const cents = (spec.cents || 0) * (i % 2 ? -1 : 1);
-        const rate = z.keys ? 1 : 2 ** ((pitch + tones[i] - z.root) / 12 + cents / 1200);
+        let rate = z.keys ? 1 : 2 ** ((pitch + tones[i] - z.root) / 12 + cents / 1200);
+        if (pr?.cents) rate *= 2 ** (pr.cents / 1200);
         src.buffer = buffer;
         src.playbackRate.value = rate;
         src.connect(input);
@@ -795,7 +889,8 @@
           src.loop = true; src.loopStart = z.offset + z.loop[0]; src.loopEnd = z.offset + z.loop[1]; looped = true;
         } else stopAt = Math.min(stopAt, at + z.length / rate);
       });
-      const level = (spec.level ?? .5) * 10 ** ((zones[0].gainDb || 0) / 20) * (.35 + .65 * v);
+      let level = (spec.level ?? .5) * 10 ** ((zones[0].gainDb || 0) / 20) * (.35 + .65 * v);
+      if (pr?.levelDb) level *= dbGain(pr.levelDb);
       const g = frame.env.gain;
       g.setValueAtTime(level, at);
       let end;
@@ -825,6 +920,259 @@
       shaperLatency(graph.spec.oversample, context.sampleRate || 48000).then(graph.align);
       bankState.tone = tone.name || 'tone';
     }
+    // --- studio-production: the live chain (`prod`), built once per configuration (rung, tier, stages off). A change
+    // builds the new one and crossfades the score's output over 50 ms; the old one keeps its sounding voices and is
+    // disconnected 8 s later. Sampled voices reach it through per-track twin gains (masked with their track).
+    let prodWant = prodChoice(), prod = null, direct = null, echoSet = false;
+    const retired = [];
+    const prodData = () => bank?.spec?.production || null;
+    function prodRung() {
+      const spec = prodData();
+      if (!spec) return 0;
+      const r = prodWant.rung ?? spec.default ?? 0;
+      return Math.max(0, Math.min(spec.rungs.length - 1, Math.round(r) || 0));
+    }
+    const ramp = (param, value, at) => { param.cancelScheduledValues?.(at); param.setTargetAtTime(value, at, .05 / 3); };
+    function twin(dest, input) {
+      if (!dest.twins) dest.twins = new Map();
+      let t = dest.twins.get(input);
+      if (!t) {
+        t = gainNode(1); t.connect(input); dest.twins.set(input, t);
+        (input.owner || prod)?.twins.push([dest, input, t]);
+      }
+      return t;
+    }
+    // The generated band room: seeded stereo noise decaying -60 dB over `seconds`, faded in over 8 ms, plus `early`
+    // discrete reflections in the first 60 ms, different per channel. No file, no licence (research §7.2).
+    function roomReverb(R) {
+      const conv = node('createConvolver');
+      if (!conv || typeof context.createBuffer !== 'function') return null;
+      const rate = context.sampleRate || 48000, length = Math.floor(rate * clamp(R.seconds, .1, 1.5, .45));
+      const ir = context.createBuffer(2, length, rate);
+      let seed = Number.isFinite(R.seed) ? R.seed : 1983;
+      const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      const early = Math.round(clamp(R.early, 0, 16, 6)), onset = rate * .008;
+      for (let ch = 0; ch < 2; ch++) {
+        const d = ir.getChannelData(ch);
+        for (let i = 0; i < length; i++) d[i] = (2 * rnd() - 1) * Math.exp(-6.9 * i / length) * Math.min(1, i / onset) * clamp(R.tail, 0, 1, .5);
+        for (let k = 0; k < early; k++) {
+          const ms = 3 + rnd() * 57, i = Math.min(length - 1, Math.round(ms / 1000 * rate));
+          d[i] += (rnd() < .5 ? -1 : 1) * .9 * (1 - ms / 80);
+        }
+      }
+      conv.buffer = ir;
+      return conv;
+    }
+    function buildProduction(cfg) {
+      const S = cfg.stages, inst = { cfg, nodes: [], twins: [], fades: [], latency: { drums: 0, guitar: 0 }, base: {} };
+      const keep = n => { if (n) { n.owner = inst; inst.nodes.push(n); } return n; };
+      const g = v => keep(gainNode(v));
+      const bq = ([type, f, q, db]) => keep(filter(type, f, q, db));
+      const series = (from, list) => { let at = from; for (const n of list) if (n) { at.connect(n); at = n; } return at; };
+      const pan = v => { const p = keep(node('createStereoPanner')); if (p) p.pan.value = v; return p; };
+      // A compressor and the inverse of its automatic make-up gain (Chromium: (1 / gain at 0 dBFS) ^ 0.6), so every
+      // stage is unity for quiet signals and its level is the data's, not the compressor's.
+      const compChain = c => {
+        const cs = compSpec(c), k = cs && keep(node('createDynamicsCompressor'));
+        if (!k) return [];
+        for (const key of ['threshold', 'knee', 'ratio', 'attack', 'release']) if (k[key]) k[key].value = cs[key];
+        return [k, g(dbGain(-.6 * -cs.threshold * (1 - 1 / cs.ratio)))];
+      };
+      const hallSend = (from, amount) => { if (hall?.conv && amount > 0) { const s = g(amount); from.connect(s); s.connect(hall.conv); } };
+      // Master: mix -> glue -> tilt -> the rung's level -> fade -> out (the section trim).
+      const mixIn = g(1);
+      let m = mixIn;
+      if (S.glue) m = series(m, compChain(S.glue.comp));
+      if (S.tilt) {
+        const T = S.tilt, ls = Array.isArray(T.lowShelf) ? T.lowShelf : [120, 0], hs = Array.isArray(T.highShelf) ? T.highShelf : [6000, 0];
+        m = series(m, [bq(['highpass', clamp(T.highpass, 10, 200, 30), -3.0103, 0]), bq(['lowshelf', clamp(ls[0], 20, 1000, 120), .7, clamp(ls[1], -12, 12, 0)]),
+          bq(['highshelf', clamp(hs[0], 1000, 16000, 6000), .7, clamp(hs[1], -12, 12, 0)])]);
+      }
+      const level = g(dbGain(cfg.outputDb)), master = g(0);
+      m.connect(level); level.connect(master); master.connect(out);
+      mix.connect(mixIn);
+      inst.master = master; inst.fades.push([master, 1]);
+      // The room (desktop: its own short convolver; phone: the room's sends go to the hall, one convolver).
+      let roomIn = null;
+      if (S.room) {
+        const R = S.room;
+        if (R.convolver !== false) {
+          const conv = keep(roomReverb(R));
+          if (conv) {
+            roomIn = conv; inst.base.room = clamp(R.wet, 0, 4, .35); inst.roomWet = g(inst.base.room);
+            conv.connect(inst.roomWet); inst.roomWet.connect(mix);
+          }
+        } else if (hall?.conv) { roomIn = g(clamp(R.phoneHall, 0, 2, .5)); roomIn.connect(hall.conv); }
+      }
+      const sends = S.room?.sends || {};
+      const roomSend = (from, amount) => { if (roomIn && amount > 0) { const s = g(amount); from.connect(s); s.connect(roomIn); return s; } return null; };
+      if (roomIn && bassPost && clamp(sends.bass, 0, 1, 0) > 0) {
+        const s = g(0); bassPost.connect(s); s.connect(roomIn); inst.fades.push([s, clamp(sends.bass, 0, 1, 0)]);
+      }
+      // The hall: pre-delay and a band-limited return, crossfaded with its plain return (delay and convolution commute,
+      // so the pre-delay sits on the return).
+      if (S.hall && hall?.wet) {
+        if (!hall.direct) { hall.wet.disconnect(); hall.direct = gainNode(1); hall.wet.connect(hall.direct); hall.direct.connect(mix); }
+        const pre = keep(node('createDelay', .2));
+        if (pre) {
+          pre.delayTime.value = clamp(S.hall.predelay, 0, .15, .02);
+          hall.wet.connect(pre);
+          inst.base.hall = dbGain(clamp(S.hall.returnDb, -12, 12, 0));
+          inst.hallGain = g(inst.base.hall);
+          const fade = g(0);
+          series(pre, eqSpec(S.hall.return).map(bq)).connect(inst.hallGain); inst.hallGain.connect(fade); fade.connect(mix);
+          inst.fades.push([fade, 1]);
+        }
+      }
+      // Carving: the sampled pads (organ, brass, choir, strings), clean guitar and percussion through their EQ slot.
+      if (S.carve) {
+        inst.carve = {};
+        for (const [name, list] of Object.entries(S.carve.buses || {})) {
+          if (!buses[name] || name === 'drums' || name.startsWith('guitar') || name.startsWith('bass')) continue;
+          const i = g(1);
+          series(i, eqSpec(list).map(bq)).connect(buses[name]);
+          inst.carve[name] = i;
+        }
+      }
+      // The rhythm guitars, sampled: a twin of the synth's amp per side, with a compressor before the drive (the DI
+      // decays; the amp should hold it), the cabinet and the level from data, and the double's pans.
+      if (S.amp || S.double) {
+        const A = S.amp || {}, D = S.double || {}, two = (v, i, lo, hi, d) => clamp(Array.isArray(v) ? v[i] : v, lo, hi, d[i]);
+        const comp = compChain(A.comp);
+        if (comp.length) inst.latency.guitar = COMP_LATENCY;
+        inst.gtr = {};
+        [['guitarL', -1, 0], ['guitarR', 1, 1]].forEach(([role, side, i], k) => {
+          const input = g(1), output = g(.42 * dbGain(clamp(A.levelDb, -12, 12, 0)));
+          const c = k === 0 ? comp : compChain(A.comp);
+          series(input, [bq(['highpass', clamp(A.highpass, 20, 400, 110), .7, 0]), ...c, g(clamp(A.input, 0, 8, 3.2)),
+            keep(shaper(two(A.drive, i, 1, 30, [5.5, 6.2]), two(A.bias, i, -.3, .3, [.12, -.08]))), g(.9), keep(shaper(clamp(A.drive2, 1, 30, 2.2), 0)),
+            ...eqSpec(A.cab).map(bq), bq(['peaking', two(A.presence, i, 500, 8000, [2400, 2900]), .9, clamp(A.presenceDb, -12, 12, 4)]),
+            bq(['lowpass', clamp(A.cabLowpass, 1000, 16000, 5500), .7, 0]), pan(side * clamp(D.pan, 0, 1, .65)), output]).connect(mix);
+          hallSend(output, .06);
+          roomSend(output, clamp(sends.guitar, 0, 1, 0));
+          input.owner = inst;
+          inst.gtr[role] = input;
+        });
+      }
+      // The kit: a bus per piece (level, EQ), a panner per distinct pan, then dry plus a parallel compressor.
+      if (S.kit) {
+        const K = S.kit, eqMax = Math.round(clamp(K.eqMax, 0, 6, 3)), sum = g(1);
+        inst.kit = { byKey: new Map(), sum };
+        for (const [name, p] of Object.entries(K.pieces || {})) {
+          const pieceIn = g(dbGain(clamp(p.gainDb, -12, 12, 0)));
+          series(pieceIn, eqSpec(p.eq, eqMax).map(bq)).connect(sum);
+          const byPan = new Map();
+          for (const key of p.keys || []) {
+            const pv = clamp(p.pan && typeof p.pan === 'object' ? p.pan[key] : p.pan, -1, 1, 0);
+            let input = byPan.get(pv);
+            if (!input) { input = pan(pv) || pieceIn; if (input !== pieceIn) input.connect(pieceIn); byPan.set(pv, input); }
+            inst.kit.byKey.set(Number(key), { input, piece: name });
+          }
+        }
+        const kitOut = g(1);
+        if (S.kitComp) {
+          const dry = keep(node('createDelay', .05));
+          if (dry) { dry.delayTime.value = COMP_LATENCY; sum.connect(dry); dry.connect(kitOut); inst.latency.drums = COMP_LATENCY; } else sum.connect(kitOut);
+          inst.base.kit = dbGain(clamp(S.kitComp.blendDb, -40, 12, -8));
+          inst.kitBlend = g(inst.base.kit);
+          series(sum, [...compChain(S.kitComp.comp), inst.kitBlend]).connect(kitOut);
+        } else sum.connect(kitOut);
+        const kitLevel = g(.9 * dbGain(clamp(K.levelDb, -12, 12, 0)));
+        kitOut.connect(kitLevel); kitLevel.connect(mix);
+        hallSend(kitOut, .1);
+        roomSend(kitOut, clamp(sends.drums, 0, 1, 0));
+      }
+      return inst;
+    }
+    function disposeProduction(inst) {
+      for (const [dest, input, t] of inst.twins) { try { t.disconnect(); } catch { /* detached */ } dest.twins?.delete(input); }
+      for (const n of inst.nodes) { try { n.disconnect(); } catch { /* detached */ } }
+      inst.nodes = []; inst.twins = [];
+    }
+    // Builds or retires the chain for the wanted configuration from `at` (the scheduled edge: notes already scheduled
+    // keep the old routing).
+    function refreshProduction(at) {
+      if (!context || !mix) return;
+      const spec = prodData();
+      const cfg = bankOn && bank && spec ? productionSpec(spec, prodRung(), { phone: phoneClass(), off: prodWant.off }) : null;
+      const want = cfg && cfg.rung > 0 ? cfg : null;
+      if ((prod?.cfg.key ?? null) === (want?.key ?? null)) return;
+      const t = Math.max(at ?? 0, context.currentTime);
+      if (want && !direct) { mix.disconnect(); direct = gainNode(1); mix.connect(direct); direct.connect(out); }
+      if (prod) { for (const [gn] of prod.fades) ramp(gn.gain, 0, t); retired.push({ inst: prod, at: t + 8 }); }
+      prod = want ? buildProduction(want) : null;
+      if (prod) for (const [gn, v] of prod.fades) ramp(gn.gain, v, t);
+      if (direct) ramp(direct.gain, prod ? 0 : 1, t);
+      if (hall?.direct) ramp(hall.direct.gain, prod?.hallGain ? 0 : 1, t);
+      setEcho(t);
+      applyVariant(t);
+      pickTrims();
+      applyTrim(t);
+    }
+    // The lead's echo on the playing section's tempo (a dotted eighth by default) while the chain has `echo`.
+    function setEcho(at) {
+      if (!leadDelay) return;
+      const E = prod?.cfg.stages.echo;
+      if (E && current) { leadDelay.delayTime.setTargetAtTime(clamp(E.beats, .25, 2, .75) * beatSeconds(current.song), at, .02); echoSet = true; }
+      else if (echoSet) { leadDelay.delayTime.setTargetAtTime(.3, at, .02); echoSet = false; }
+    }
+    // Per-song variants (data only): the hall, the room, the kit's parallel blend and the pads, in dB re the preset.
+    function applyVariant(at) {
+      if (!prod || !current) return;
+      const family = current.songSpec?.form === 'carrier' ? 'c' : String(current.song).split('-')[0];
+      const v = prod.cfg.variants[family] || {};
+      const set = (gn, base, db) => { if (gn) { gn.gain.cancelScheduledValues?.(at); gn.gain.setTargetAtTime(base * dbGain(clamp(db, -6, 6, 0)), at, .1); } };
+      set(prod.hallGain, prod.base.hall, v.hallDb); set(prod.roomWet, prod.base.room, v.roomDb);
+      set(prod.kitBlend, prod.base.kit, v.kitDb); set(prod.carve?.pad, 1, v.padDb);
+      prod.variant = family;
+    }
+    const drumPiece = (cfg, pitch) => {
+      for (const [name, p] of Object.entries(cfg.all.kit?.pieces || {})) if ((p.keys || []).map(Number).includes(pitch)) return name;
+      return 'kit';
+    };
+    // One note's production: { shift (s), levelDb, cents, alt (the double's max root shift), input (a chain input) }.
+    function prodNote(seg, name, role, n) {
+      const cfg = prod.cfg, S = cfg.stages, key = `${seg.song}:${seg.section}`;
+      const out = { shift: 0, levelDb: 0, cents: 0, alt: 0, input: null };
+      const u = (...p) => hash01(cfg.seed, key, ...p) * 2 - 1;
+      const guitar = role === 'guitarL' || role === 'guitarR';
+      if (role === 'drums') {
+        const piece = prod.kit?.byKey.get(n.pitch);
+        if (prod.kit) { out.input = piece ? piece.input : prod.kit.sum; out.shift -= prod.latency.drums; }
+        if (S.human) {
+          const H = S.human, p = piece?.piece || drumPiece(cfg, n.pitch);
+          out.shift += clamp(H.ms?.[p], 0, 20, 0) / 1000 * u(p === 'kick' ? 'kit' : p, n.beat);
+          out.levelDb += clamp(H.levelDb?.drums, 0, 6, 0) * u('lv', p, n.beat, n.pitch);
+          out.cents += clamp(H.cents?.drums, 0, 50, 0) * u('ct', p, n.beat, n.pitch);
+        }
+      } else if (guitar) {
+        if (prod.gtr) { out.input = prod.gtr[role]; out.shift -= prod.latency.guitar; }
+        if (S.double) {
+          const D = S.double, right = role === 'guitarR', [lo, hi] = (right ? D.spreadMs?.R : D.spreadMs?.L) || [0, 0];
+          out.shift += (clamp(lo, 0, 15, 0) + (clamp(hi, 0, 15, 0) - clamp(lo, 0, 15, 0)) * hash01(cfg.seed, key, role, n.beat, n.pitch)) / 1000;
+          out.levelDb += clamp(D.levelDb, 0, 6, 0) * u(role, 'lv', n.beat, n.pitch);
+          if (right && D.otherRoot) out.alt = clamp(D.maxShift, 1, 6, 3);
+        }
+      } else if (role === 'bass') {
+        if (S.human) out.shift += clamp(S.human.ms?.bass, 0, 20, 0) / 1000 * u('kit', n.beat);   // the bass follows the kick
+      } else if (prod.carve?.[roleBus[role]]) out.input = prod.carve[roleBus[role]];
+      return out;
+    }
+    function productionState() {
+      const spec = prodData();
+      return { available: !!spec, rung: prod?.cfg.rung ?? 0, name: prod?.cfg.name ?? (spec?.rungs?.[0]?.name ?? 'raw'), wanted: prodWant.rung,
+        default: spec?.default ?? null, off: [...prodWant.off], stages: Object.keys(prod?.cfg.stages || {}), outputDb: prod?.cfg.outputDb ?? 0,
+        trimDb, variant: prod?.variant ?? null, tier: prod ? (prod.cfg.phone ? 'phone' : 'desktop') : null, rungs: (spec?.rungs || []).map(r => r.name),
+        latency: prod ? { ...prod.latency } : null, nodes: prod?.nodes.length ?? 0 };
+    }
+    // The console's PRODUCTION row and `?prod`: { rung (0-5, or null for the data's default), off: [groups] }.
+    function setProduction(choice = {}) {
+      const r = choice.rung === undefined ? prodWant.rung : choice.rung === null ? null : Math.round(Number(choice.rung));
+      prodWant = { rung: Number.isFinite(r) ? r : null, off: Array.isArray(choice.off) ? choice.off.filter(x => PROD_GROUPS.includes(x)) : prodWant.off };
+      try { storage()?.setItem(PROD_KEY, JSON.stringify(prodWant)); } catch { /* private mode */ }
+      refreshProduction(Math.max(scheduledUntil, context?.currentTime ?? 0));
+      return productionState();
+    }
     // Progressive loading: one sprite at a time in bank.json's order (fetch, decode), within the tier's decoded budget.
     async function loadBank() {
       const spec = await bankSpec();
@@ -832,6 +1180,7 @@
       if (typeof context.decodeAudioData !== 'function') { bankState.error = 'no decodeAudioData'; return; }
       try { bank = prepareBank(spec); } catch (error) { bankState.error = String(error?.message || error); bank = null; return; }
       installTone(spec.roles?.bass?.tone);
+      refreshProduction(context.currentTime);
       for (const sprite of bank.sprites) {
         if (bankState.decodedBytes + sprite.decodedBytes > bankState.budget) { bankState.skipped++; continue; }
         try {
@@ -867,7 +1216,7 @@
       for (const s of entry.sources) { try { s.stop(at + seconds * 1.5 + .01); } catch { /* stopped */ } }
       entry.end = Math.min(entry.end, at + seconds * 1.5);
     }
-    function play(trackName, role, pitch, vel, at, dur, dest, seg, sample = true) {
+    function play(trackName, role, pitch, vel, at, dur, dest, seg, sample = true, pr = null) {
       const now = context.currentTime;
       if (at < now - .01) return null;
       if (sampledOnly(role) && !(bankOn && bank && sample)) return null;   // demon-choir: silent without the bank
@@ -882,7 +1231,7 @@
           if (v.priority < 3 && !v.kickSnare && (!victim || v.priority < victim.priority || (v.priority === victim.priority && v.at < victim.at))) victim = v;
         }
       }
-      const voice = makeVoice(role, pitch, vel, at, dur, dest, sample);
+      const voice = makeVoice(role, pitch, vel, at, dur, dest, sample, pr);
       if (!voice) return null;   // a sampled-only note whose zone has not decoded: it rests, and steals nothing
       if (sounding >= cap && victim) { releaseVoice(victim, at, .02); stolen++; }
       const entry = { ...voice, track: trackName, pitch, at, priority: isKickSnare ? 3 : priority(role), kickSnare: isKickSnare, dest, seg };
@@ -916,7 +1265,11 @@
           for (let i = lowerBound(notes, local); i < notes.length && notes[i].beat < local + take - 1e-9; i++) {
             const n = notes[i];
             if (breaks.length && resting(origin + n.beat * bs)) continue;
-            play(name, role, n.pitch, n.vel, origin + n.beat * bs, n.len * bs, dest, seg.id, sample);
+            // --- studio-production: timing, level and the double per note (sampled tracks, rung > 0 only).
+            const pr = sample && prod ? prodNote(seg, name, role, n) : null;
+            let at = origin + n.beat * bs;
+            if (pr) at = Math.max(at + pr.shift, at <= seg.startAt + 1e-6 ? seg.startAt : -Infinity, context.currentTime);
+            play(name, role, n.pitch, n.vel, at, n.len * bs, dest, seg.id, sample, pr);
           }
         }
         g0 += take;
@@ -944,12 +1297,14 @@
       applyMask(at);
       applyTrim(at);
       worldize(at, data.spec.fx === 'worldized');
+      if (prod || echoSet) { setEcho(at); applyVariant(at); }
       moveLog.push({ song: move.song, section: move.section, at, entry, requestedAt: move.requestedAt, reason: move.reason || null });
       if (moveLog.length > 16) moveLog.shift();
     }
     function tick(until) {
       if (!context) return;
       const now = context.currentTime;
+      while (retired.length && retired[0].at <= now) disposeProduction(retired.shift().inst);
       if (scheduledUntil < now) scheduledUntil = now;  // fell behind (a long frame): never schedule into the past
       let guard = 0;
       while (scheduledUntil < until - 1e-9 && guard++ < 64) {
@@ -1115,6 +1470,8 @@
       try { storage()?.setItem(BANK_KEY, bankOn ? 'on' : 'off'); } catch { /* private mode */ }
       pickTrims();
       if (bankOn) { bankSpec(); startBank(); }
+      refreshProduction(Math.max(scheduledUntil, context?.currentTime ?? 0));
+      pickTrims();
       applyTrim(Math.max(scheduledUntil, context?.currentTime ?? 0));
       return bankOn;
     }
@@ -1130,7 +1487,9 @@
     }
     function nextBar(after) { return current && context ? nextLine(current, Math.max(after, scheduledUntil), 4) : after; }
     return {
-      attach, tick, move, accent, power, nextBar, loading, parseScore, setBank,
+      attach, tick, move, accent, power, nextBar, loading, parseScore, setBank, setProduction,
+      get production() { return productionState(); },
+      get productionGraph() { return prod; },   // studio-production: the meter's taps (tools/mix_meter/production.mjs)
       get toneGraph() { return toneGraph; },   // bass-tone: the meter's taps (tools/mix_meter/bass_tone.mjs)
       get bankOn() { return bankOn; },
       // Resolves once the bank's sprites for this device have loaded (or immediately when there is no bank or it is off).
@@ -1154,9 +1513,10 @@
           // The sample bank (design §12.9): absent, loading or loaded; notes sampled and notes the synth played while
           // their zone was not decoded yet.
           bankLoaded: bankState.present && bankState.loaded + bankState.skipped + bankState.failedSprites >= bankState.sprites && bankState.loaded > 0,
-          bankDecodedBytes: bankState.decodedBytes, bankOn, bank: { ...bankState, enabled: bankOn, choir: !!bank?.spec?.choir } };
+          bankDecodedBytes: bankState.decodedBytes, bankOn, bank: { ...bankState, enabled: bankOn, choir: !!bank?.spec?.choir },
+          production: productionState() };
       },
     };
   }
-  window.demonScore = Object.freeze({ create, parseScore, LOOKAHEAD, bassTone, toneSpec, shaperLatency });
+  window.demonScore = Object.freeze({ create, parseScore, LOOKAHEAD, bassTone, toneSpec, shaperLatency, productionSpec, hash01, PROD_GROUPS });
 })();

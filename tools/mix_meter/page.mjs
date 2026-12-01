@@ -30,11 +30,13 @@ function decodeSprite(path, channels) {
 // earlier build, for A/B renders); scoreFilter(map) rewrites score.json as it is fetched (solo stems).
 // --- bass-tone: bankFilter(bank) rewrites bank.json as it is fetched (a candidate tone in `roles.bass.tone`);
 // phone: true reports a 2 GB device (the players' phone tier: phone sprites, the phone tone, 2x oversampling).
-export async function page(levels = { music: 'full', speech: 'full' }, { clip = null, trims = true, bank = false, webRoot = null, scoreFilter = null, bankFilter = null, phone = false } = {}) {
+// --- studio-production: production { rung, off } is the stored /console choice (absent: the data's default rung).
+export async function page(levels = { music: 'full', speech: 'full' }, { clip = null, trims = true, bank = false, webRoot = null, scoreFilter = null, bankFilter = null, phone = false, production = null } = {}) {
   const from = path => (webRoot ? new URL(path, webRoot) : web(path));
   let timer = null, context = null;
   class AudioContext extends OfflineContext { constructor() { super({ sampleRate: 48000 }); context = this; } }
   const store = { 'demonAttack.musicVolume': levels.music, 'demonAttack.speechVolume': levels.speech, 'demonAttack.scoreBank': bank ? 'on' : 'off' };
+  if (production) store['demonAttack.scoreProduction'] = JSON.stringify({ rung: production.rung ?? null, off: production.off || [] });
   const window = { AudioContext, addEventListener() {}, matchMedia: () => ({ matches: false }),
     localStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; } } };
   const sandbox = { URL, Uint8Array, DataView, Float32Array, Map, Set, Math, Object, Promise, TextDecoder, TextEncoder, JSON, Array, Number, String, Error,
