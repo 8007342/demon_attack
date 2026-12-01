@@ -19,4 +19,4 @@ post-processing of our assets for their mixing?"
   against `web/audio/demon-score.js`, reference production signatures from `plan/soundtrack-research.md`, a steering
   protocol (A/B vocabulary, measurable targets through `tools/mix_meter`), and an OpenSpec change
   `studio-production` planning the implementation. Builds on `plan/bass-tone-research.md` (bass chain) and
-  `plan/render-runs/sample-bank.md` (fidelity audit). Status: in progress.
+  `plan/render-runs/sample-bank.md` (fidelity audit). Status: research and plan landed on `game`; operator questions open.

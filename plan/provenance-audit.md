@@ -409,3 +409,25 @@ test or sheet named once the change is implemented.
 | <a id="BA-1"></a>BA-1 | research §6.1, design §2 | The ascent ladder: stage altitudes 2.4 / 3.4 / 4.6 / 6.0, ground scale `s = (A₀/A)^0.8` about the nadir (180, 340), deck coverage 0.45–0.9, sky grade 0.3–0.9 | UNSOURCED | `test/boss_ascent_test.dart`; `art/contact/boss-ascent-*.png` |
 | <a id="BA-2"></a>BA-2 | research §5.2, design §3 | The growth swap (the next larger hull of the same set, covered by the shed burst, a flash and a 0.6 s crossfade) reads as a transformation | UNSOURCED | operator review of the prototype clip |
 | <a id="BA-3"></a>BA-3 | research §5.4, §8, design §5 | Per-form breathers of about 2.5 s; two hulls resident (≈ 30 MB) during a swap is acceptable on phones with preloading | UNSOURCED | `test/boss_endurance_test.dart` re-baseline; the phone-performance governor's tier log |
+
+## Part SP: studio production of the sampled score (`studio-production`, added 2026-12-01)
+
+`plan/studio-production-research.md` marks these claims. On 2026-12-01 the forge proxy reset every audio-production,
+press and reference site tried with `curl` (soundonsound.com, nailthemix.com, wikipedia.org, izotope.com,
+audiokinetic.com, itu.int, tech.ebu.ch, aes.org, openair.hosted.york.ac.uk, freesound.org, library.oapen.org,
+kerrang.com, loudersound.com, mcdermottlab.mit.edu and others). Nothing was routed around the proxy. The claims set the
+direction of each change only; the amounts come from the repo's own measurements and the operator's listening
+rounds. The snippets seen are cited, as unread, beside each claim in the research doc.
+
+| Id | Claim | Why unsourced |
+|---|---|---|
+| <a id="sp-double-track"></a>sp-double-track | Rhythm guitars are recorded twice and panned to opposite sides; a copied take adds no width; guitars are high-passed at about 80-120 Hz and their top fizz rolled off | Joey Sturgis Tones, Nail The Mix and Sound On Sound reset; snippets only. One Stack Exchange answer was read and says only that pan width is taste |
+| <a id="sp-drum-bus"></a>sp-drum-bus | A produced kit is equalised and panned per piece, compressed in parallel under the dry kit, and given compressed room microphones | Nail The Mix, Reverb and MusicRadar reset; snippets only. The definition of parallel compression was read on Stack Exchange |
+| <a id="sp-two-spaces"></a>sp-two-spaces | A band heard as "live" shares one short room, with the orchestra and choir in a longer hall behind it; pre-delay keeps the dry sound in front | the researcher's judgement; no page read or seen |
+| <a id="sp-bus-glue"></a>sp-bus-glue | A mix bus compressor a few dB deep with a slow attack makes tracks move together | the researcher's knowledge; no page read or seen |
+| <a id="sp-game-loudness"></a>sp-game-loudness | Game loudness guidance is about -24 LUFS for consoles and -18 LUFS for portable devices, each ±2 LU | audiokinetic.com and itu.int reset; snippets only. Not used to set any level here |
+| <a id="sp-clarity"></a>sp-clarity | Mynett: clarity is a condition of heaviness in metal production | routledge.com and the open-access host reset; snippet only |
+| <a id="sp-machine-gun"></a>sp-machine-gun | Identical samples at even spacing are heard as a drum machine; round robins and timing variation remove it | the researcher's knowledge; no page read or seen |
+| <a id="sp-signatures"></a>sp-signatures | The production signatures of research §4.2 (the 1980s band-in-a-room sound, the modern tight sound, doom, symphonic and blackened) and the choice of reference records in §4.1 | kerrang.com, ultimatemetal.com, nailthemix.com and wikipedia.org reset; snippets on Birch, Bogren and Sneap only; the records are the researcher's proposal for the operator to confirm |
+| <a id="sp-targets"></a>sp-targets | The target ranges of research §5.3 (crest, correlation, band shares, role balance) | the researcher's judgement from the measured gaps; to be replaced by measurements of the confirmed references (task 0.2) |
+| <a id="sp-openair"></a>sp-openair | OpenAIR's impulse responses carry per-item Creative Commons licences | openair.hosted.york.ac.uk reset; not read |
