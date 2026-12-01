@@ -89,6 +89,12 @@ local models={
  {name='LayerDiffuse / LayerDiffusion',license='CreativeML OpenRAIL-M',url='https://huggingface.co/LayerDiffusion/layerdiffusion-v1',source='Transparent sprite renders (art/workflows)'},
  {name='IP-Adapter Plus SDXL / h94',license='Apache-2.0',url='https://huggingface.co/h94/IP-Adapter',source='Comms portrait workflow (art/workflows/comms)'},
  {name='ControlNet Union SDXL ProMax / xinsir',license='Apache-2.0',url='https://huggingface.co/xinsir/controlnet-union-sdxl-1.0',source='Boss hero workflow (art/workflows/sprites)'},
+ -- Boss heroes (boss-rig-v2): the operator accepted Flux-2-Klein-9B for shipped art on 2026-12-01
+ -- (plan/licences-round-3.md, "Operator confirmation"). The source line is the licence's §2.e(ii) AI disclosure,
+ -- verbatim from openspec/specs/third-party-licence-flux-non-commercial-license-v2.1.
+ {name='FLUX.2 [klein] 9B / Black Forest Labs',license='FLUX Non-Commercial License v2.1',url='https://huggingface.co/black-forest-labs/FLUX.2-klein-9B',source='The boss carrier art was generated with AI (FLUX.2 [klein] 9B, Black Forest Labs) and then reviewed and post-processed for this game.'},
+ {name='FLUX.2 VAE / Black Forest Labs',license='Apache-2.0',url='https://github.com/black-forest-labs/flux2',source='Boss carrier art'},
+ {name='Qwen3 / Qwen',license='Apache-2.0',url='https://huggingface.co/Qwen/Qwen3-8B',source='Boss carrier art (the text encoder of FLUX.2 [klein] 9B)'},
  {name='Wan 2.2 VACE Fun / alibaba-pai',license='Apache-2.0',url='https://huggingface.co/alibaba-pai/Wan2.2-VACE-Fun-A14B',source='Sprite in-between workflow (art/workflows/sprites)'},
  {name='Qwen Image Edit / Comfy-Org',license='Apache-2.0',url='https://huggingface.co/Qwen/Qwen-Image-Edit-2511',source='Beach refinement provenance'},
  {name='Qwen Image Edit Lightning / lightx2v',license='Apache-2.0',url='https://huggingface.co/lightx2v/Qwen-Image-Edit-2511-Lightning',source='Beach refinement provenance'},
@@ -201,6 +207,28 @@ local sections={
  {title='Third-party licences',degree='licences',entries=licences},
  {title='Sample libraries (coming)',degree='samples',entries=samples},
 }
+-- --- credits-inspirations: the bands that inspired the score's sound (art/music/inspirations.json, operator
+-- 2026-12-01), one block per band with what it shaped in our pipelines and the articles that rest on.
+do
+ local ok,raw=pcall(read,{'jq','-c','.','art/music/inspirations.json'})
+ if ok and raw~='' then
+  local ok2,rows=pcall(read,{'jq','-r',[=[.bands[]|[.name,(.url//""),.influence,
+   ([.features[]|[.title,.how,(.where//"")]|join("\u001f")]|join("\u001e")),
+   ([.sources[]|[.org,.title,.url,.status]|join("\u001f")]|join("\u001e"))]|join("\u001d")]=],'art/music/inspirations.json'})
+  local function split(str,sep)local out={};for part in (str..sep):gmatch('(.-)'..sep)do out[#out+1]=part end;return out end
+  local bands={}
+  for _,row in ipairs(ok2 and lines(rows)or{})do
+   local c=split(row,'\29')
+   local feats,srcs={},{}
+   for _,x in ipairs(split(c[4],'\30'))do local t=split(x,'\31');feats[#feats+1]={title=t[1],how=t[2],where=t[3]~=''and t[3]or nil}end
+   for _,x in ipairs(split(c[5],'\30'))do local t=split(x,'\31');srcs[#srcs+1]={org=t[1],title=t[2],url=t[3],status=t[4]}end
+   bands[#bands+1]={name=c[1],url=c[2]~=''and c[2]or nil,influence=c[3],features=feats,sources=srcs}
+  end
+  local meta=read({'jq','-r','[.title,.note]|join("\\u001d")','art/music/inspirations.json'})
+  local m=split(meta,'\29')
+  if #bands>0 then sections[#sections+1]={title=m[1],degree='inspirations',note=m[2],entries=bands}end
+ end
+end
 for _,g in ipairs(projects)do sections[#sections+1]=g end
 for _,s in ipairs({
  {title='Built with',degree='direct',entries=sdks},

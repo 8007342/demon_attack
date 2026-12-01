@@ -166,7 +166,7 @@ void main() {
     await tester.pumpAndSettle();
     var rows = 0;
     for (final (i, s) in creditSections().indexed) {
-      if (s['degree'] == 'creator') continue;
+      if (s['degree'] == 'creator' || s['degree'] == 'inspirations') continue;
       final entries = (s['entries'] as List).cast<Map<String, dynamic>>();
       expect(entries, isNotEmpty, reason: s['title'] as String);
       for (final (j, e) in entries.indexed) {
@@ -189,9 +189,55 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Demucs, Alexandre Défossez'), findsOneWidget);
+    // FLUX Non-Commercial License v2.1 §2.e(ii): the AI disclosure, verbatim.
+    expect(
+      find.textContaining(
+        'The boss carrier art was generated with AI (FLUX.2 [klein] 9B, '
+        'Black Forest Labs) and then reviewed and post-processed for this '
+        'game.',
+      ),
+      findsOneWidget,
+    );
     for (final name in ['Flutter', 'Flame', 'Blender', 'ComfyUI', 'OpenSpec']) {
       expect(find.text(name), findsWidgets, reason: name);
     }
+  });
+
+  // --- credits-inspirations: a block per band, with what it shaped in our
+  // pipelines and the articles behind it.
+  testWidgets('every band that inspired the score gets a block with sources', (
+    tester,
+  ) async {
+    await openEnding(tester, reduced: true, credits: true);
+    await waitForCredits(tester);
+    await tester.pumpAndSettle();
+    final s = creditSections().firstWhere((s) => s['degree'] == 'inspirations');
+    final bands = (s['entries'] as List).cast<Map<String, dynamic>>();
+    expect(bands.map((b) => b['name']), [
+      'DragonForce',
+      'Sabaton',
+      'Sonata Arctica',
+      'Within Temptation',
+      'Disturbed',
+    ]);
+    expect(s['note'], contains('not affiliated'));
+    for (final (j, b) in bands.indexed) {
+      final block = find.byKey(ValueKey('credits-inspiration-$j'));
+      expect(block, findsOneWidget, reason: b['name'] as String);
+      expect(
+        find.descendant(of: block, matching: find.text(b['name'] as String)),
+        findsOneWidget,
+      );
+      expect(b['features'] as List, isNotEmpty);
+      final sources = (b['sources'] as List).cast<Map<String, dynamic>>();
+      expect(sources, isNotEmpty, reason: b['name'] as String);
+      for (final src in sources) {
+        expect(src['url'], startsWith('https://'));
+        expect(src['status'], anyOf('read', 'snippet'));
+      }
+    }
+    expect(find.byKey(const ValueKey('credits-inspirations-note')), findsOne);
+    expect(tester.takeException(), isNull);
   });
 
   test('credits list every signed licence, the sample libraries as coming, '

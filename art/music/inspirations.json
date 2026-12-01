@@ -1,0 +1,107 @@
+{
+  "comment": "The bands that inspired the score's sound, for the credits page (credits-inspirations). Edit here, then run `lua tools/generate_credits.lua` (assets/credits.json). One block per band: `influence` (one or two sentences), `features` (what it shaped and where it lives in our pipeline: `where` names the file or stage), `sources` (the articles the features rest on; `status` is the provenance state per CLAUDE.md section 8: `read` or `snippet`, shown as a small mark). Operator, 2026-12-01: DragonForce first, then Sabaton, Sonata Arctica, Within Temptation and Disturbed. Inspiration only: no recording, sample, melody or lyric of theirs is used, and every score note is original project work.",
+  "title": "Inspired by",
+  "note": "The bands below inspired how our score is arranged and produced. No recording, sample, melody or lyric of theirs is used: every note and every sound in the game is original project work, and the game is not affiliated with or endorsed by them. Sources marked * were read from search excerpts only.",
+  "bands": [
+    {
+      "name": "DragonForce",
+      "url": "https://dragonforce.com/",
+      "influence": "The operator's first reference: speed, virtuosity and long crescendos, produced tight and huge.",
+      "features": [
+        {
+          "title": "Pacing and twin leads",
+          "how": "Ringfall's melodic power metal at 160 BPM, gallop chords and leads in thirds; long build-ups into carrier fights.",
+          "where": "art/music/soundtrack/song-map.json · battle-metal-radio-rework"
+        },
+        {
+          "title": "Album production as the default",
+          "how": "The sampled score's default rung, \"album\": rhythm guitars double-tracked (another take, 3-12 ms late, panned wide), cut at 150 Hz and 7.5 kHz with 5 dB less boxiness at 400 Hz, and no compressor on the driven guitars, as Jens Bogren mixes them.",
+          "where": "art/music/bank/production.json · amp, double"
+        }
+      ],
+      "sources": [
+        {"org": "DragonForce", "title": "Valley of the Damned (credits)", "url": "https://dragonforce.com/release/valley-of-the-damned/", "status": "snippet"},
+        {"org": "DragonForce", "title": "Maximum Overload (credits)", "url": "https://dragonforce.com/release/maximum-overload/", "status": "snippet"},
+        {"org": "Nail The Mix", "title": "How Jens Bogren Mixes Modern Metal", "url": "https://nailthemix.com/jens-bogren", "status": "snippet"},
+        {"org": "Nail The Mix", "title": "Guitar mixing FAQs", "url": "https://nailthemix.com/guitar-mixing-faqs", "status": "snippet"}
+      ]
+    },
+    {
+      "name": "Sabaton",
+      "url": "https://www.sabaton.net/",
+      "influence": "Battle anthems: a choir and a keyboard wall over a march, mastered dense.",
+      "features": [
+        {
+          "title": "Choir and keys over the march",
+          "how": "Pads, organ and choir sit as a wall behind the band: the carrier fights, the menu and the coda get more hall and pads.",
+          "where": "art/music/bank/production.json · songs (c, menu, coda) · hall"
+        },
+        {
+          "title": "Density target",
+          "how": "Their CD masters measure DR4-DR6; our album rung keeps the score's crest at 8-13 dB (the DR6 end) and never touches the game's limiter.",
+          "where": "plan/render-runs/studio-production.md · production targets"
+        }
+      ],
+      "sources": [
+        {"org": "MusicBrainz", "title": "Carolus Rex (recording credits)", "url": "https://mb.videolan.org/recording/32675310-593a-4d0e-bf72-79b4f74d6176", "status": "snippet"},
+        {"org": "Dynamic Range Database", "title": "Sabaton album entries", "url": "https://dr.loudness-war.info/", "status": "snippet"}
+      ]
+    },
+    {
+      "name": "Sonata Arctica",
+      "url": "https://www.sonataarctica.info/",
+      "influence": "Fast keyboards locked in unison with the guitars.",
+      "features": [
+        {
+          "title": "Keys and guitar unisons",
+          "how": "Pads cut below 180 Hz and clean guitars below 150 Hz, with a brighter top, so fast keys and guitar leads stay separate and read as one bright line.",
+          "where": "art/music/bank/production.json · carve, tilt"
+        }
+      ],
+      "sources": [
+        {"org": "Sonata Arctica", "title": "Silence (album credits)", "url": "https://sonataarctica.info/?p=2088", "status": "snippet"}
+      ]
+    },
+    {
+      "name": "Within Temptation",
+      "url": "https://www.within-temptation.com/",
+      "influence": "An orchestra and choir blended with a metal band in a real hall.",
+      "features": [
+        {
+          "title": "The hall behind the band",
+          "how": "A short generated room (0.45 s) for the band and a 1.7 s hall behind it, with a 22 ms pre-delay and a 250 Hz-7 kHz return, so the space stays clear, not a wash.",
+          "where": "art/music/bank/production.json · room, hall"
+        },
+        {
+          "title": "Gentle glue",
+          "how": "One gentle compressor over the whole band (3:1, about 4 dB on the loudest peaks), after their live album's light-handed master.",
+          "where": "art/music/bank/production.json · glue"
+        }
+      ],
+      "sources": [
+        {"org": "Sound On Sound", "title": "Within Temptation: Producing Black Symphony", "url": "https://www.soundonsound.com/people/within-temptation-producing-black-symphony", "status": "read"}
+      ]
+    },
+    {
+      "name": "Disturbed",
+      "url": "https://disturbed1.com/",
+      "influence": "Tight, drop-tuned rhythm guitars and a punchy kick and snare.",
+      "features": [
+        {
+          "title": "Tight low guitars",
+          "how": "The Hollow's drop-C crawl; driven rhythm guitars trimmed at both ends so the low riffs stay tight.",
+          "where": "art/music/soundtrack/song-map.json · production.json amp"
+        },
+        {
+          "title": "Punchy kit",
+          "how": "Each drum equalised and panned on its own, a 10:1 parallel compressor (3 ms attack, 150 ms release) under the dry kit, and extra kit punch in Krybor.",
+          "where": "art/music/bank/production.json · kit, kitComp, songs (k)"
+        }
+      ],
+      "sources": [
+        {"org": "AudioTechnology", "title": "Forging Metal Guitars", "url": "https://www.audiotechnology.com/features/forging-metal-guitars", "status": "snippet"},
+        {"org": "Nail The Mix", "title": "Parallel compression", "url": "https://nailthemix.com/parallel-compression", "status": "snippet"}
+      ]
+    }
+  ]
+}

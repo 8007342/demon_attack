@@ -187,6 +187,10 @@ class _CreditsViewState extends State<CreditsView> {
   /// One section: a heading, then each entry as its name (a link when it has
   /// a page) over a quieter line of version, licence and where it was used.
   Widget _section(int index, Map<String, dynamic> section) {
+    // --- credits-inspirations: one block per band.
+    if (section['degree'] == 'inspirations') {
+      return _Inspirations(index: index, section: section);
+    }
     final quiet = section['degree'] == 'indirect';
     final entries = (section['entries'] as List).cast<Map<String, dynamic>>();
     return Padding(
@@ -293,6 +297,129 @@ class _CreditsViewState extends State<CreditsView> {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// credits-inspirations: the bands that inspired the score's sound. Each
+/// block names the band (a link to its site), what it inspired, what that
+/// shaped in our music definitions and pipelines (and where), and the
+/// articles those features rest on (`*`: read from a search excerpt only).
+class _Inspirations extends StatelessWidget {
+  const _Inspirations({required this.index, required this.section});
+  final int index;
+  final Map<String, dynamic> section;
+
+  @override
+  Widget build(BuildContext context) {
+    final bands = (section['entries'] as List).cast<Map<String, dynamic>>();
+    return Padding(
+      key: ValueKey('credits-section-$index'),
+      padding: const EdgeInsets.only(bottom: 36),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _Heading(section['title'] as String),
+          if (section['note'] case final String note) ...[
+            const SizedBox(height: 8),
+            Text(
+              note,
+              key: const ValueKey('credits-inspirations-note'),
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: _faint, fontSize: 11, height: 1.4),
+            ),
+          ],
+          const SizedBox(height: 14),
+          for (final (j, b) in bands.indexed) ...[
+            if (j > 0) const SizedBox(height: 10),
+            _band(j, b),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _band(int j, Map<String, dynamic> b) {
+    final features = (b['features'] as List).cast<Map<String, dynamic>>();
+    final sources = (b['sources'] as List).cast<Map<String, dynamic>>();
+    return Container(
+      key: ValueKey('credits-inspiration-$j'),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      decoration: BoxDecoration(
+        color: _card,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: _edge),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _CreditLink(
+            label: b['name'] as String,
+            url: b['url'] as String?,
+            style: const TextStyle(
+              color: _gold,
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            b['influence'] as String,
+            style: const TextStyle(color: _ink, fontSize: 13, height: 1.4),
+          ),
+          for (final f in features) ...[
+            const SizedBox(height: 8),
+            Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: '${f['title']}: ',
+                    style: const TextStyle(
+                      color: _teal,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  TextSpan(text: f['how'] as String),
+                ],
+              ),
+              style: const TextStyle(
+                color: _muted,
+                fontSize: 12.5,
+                height: 1.4,
+              ),
+            ),
+            if (f['where'] case final String where)
+              Text(
+                where,
+                style: const TextStyle(
+                  color: _faint,
+                  fontSize: 10.5,
+                  fontFamily: 'monospace',
+                  height: 1.4,
+                ),
+              ),
+          ],
+          if (sources.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            const Text(
+              'SOURCES',
+              style: TextStyle(color: _faint, fontSize: 10, letterSpacing: 1.2),
+            ),
+            for (final s in sources)
+              _CreditLink(
+                label:
+                    '${s['org']}, "${s['title']}"'
+                    '${s['status'] == 'read' ? '' : ' *'}',
+                url: s['url'] as String?,
+                style: const TextStyle(
+                  color: _teal,
+                  fontSize: 11.5,
+                  height: 1.5,
+                ),
+              ),
+          ],
+        ],
+      ),
     );
   }
 }
