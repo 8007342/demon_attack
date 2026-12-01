@@ -38,6 +38,7 @@ package main
 //	rigsheet v2lineart|v2shade|v2manifest|v2budget OUT HULL      lineart, rig-only finish, parts.json, budget
 //	rigsheet v2sheet OUT HULL SHEET.png                          tilt parallax + exploded breakaway layers
 //	rigsheet v2place|v2windows|v2gate|v2matte OUT HULL VIEW ...   generative candidates: frame, windows, gate, matte
+//	rigsheet v2keyup RAW.png UP.png OUT.png [KEY] [PX]             an upscale keyed from its own raw (bench 2)
 //	rigsheet v2bench OUT HULL DIR SIZE VIEW...                   benchmark bundle for an inference host
 //	rigsheet lemonade probe|generate|edit|upscale|review ...     OpenAI-compatible host client (contract 2490-dalc)
 
@@ -77,6 +78,8 @@ func main() {
 		cmdV2WinSheet(a)
 	case "v2windows":
 		cmdV2Windows(a)
+	case "v2keyup":
+		cmdV2KeyUp(a)
 	case "v2place":
 		cmdV2Place(a)
 	case "lemonade":

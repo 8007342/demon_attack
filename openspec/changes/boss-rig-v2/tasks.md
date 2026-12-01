@@ -28,12 +28,14 @@
 - [x] 4.3 `tools/rigkit/finish.lua`: one interface, backend auto-selection (lemonade probe → studio up → rig-only), collect path (v2place → v2gate → review → v2matte), ledger log of review picks
 - [x] 4.4 `rigsheet lemonade` client (models, generations, edits, upscale, chat review) with base URL and models as job fields; fixture test `go test -run Lemonade ./tools/rigsheet`
 - [x] 4.5 `rigsheet v2gate` (IoU of the model's silhouette on the key against the mat alpha, core and bay windows within 3 px) and `v2matte` (projection bake with the mat alpha as the hard matte, rig-only under-paint)
-- [ ] 4.6 Tilt views from a generative hero: project the finished hero onto the mesh (the `tools/rigkit/bake.py` route) instead of the rig-only shade
-- [ ] 4.7 First live lemonade run once Tillandsias ships #1775 (probe, one hero job per demo hull, gate, review, ledger)
+- [ ] 4.6 Tilt views from a generative hero: project the finished hero onto the mesh (the `tools/rigkit/bake.py` route) instead of the rig-only shade (still open on 2026-12-01: the 9B heroes are matted into the hero view only; `bake.py` projects onto the carrier-v3 `rig.py` rig, not the v2 views; ledger "Heroes landed")
+- [ ] 4.7 First live lemonade run once Tillandsias ships #1775 (probe, one hero job per demo hull, gate, review, ledger). The forge relay's 120 s cap still blocks the live call (#1808); the hero jobs ran host-side as bench 2, and their picks are gated, judged and collected (4.12)
 - [ ] 4.8 comfy-gpu: run one studio job from `jobs/comfy-<view>.json` through `--collect`
 - [x] 4.9 `rigsheet v2windows` (design §8): hard matte, the functional windows (core, bays) restored from the rig-only finish with a feathered, colour-matched rim, key holes under-painted and the edge despilled; parameters `finish.windows`
 - [x] 4.10 `v2gate --windows`: anchors on the restored image, IoU on the candidate's own silhouette; `finish.lua` collect is place → windows → gate → review → matte (of the restored pick)
 - [x] 4.11 Fixture tests `go test -run Windows ./tools/rigsheet`; benchmark 1 re-gated (all four candidates pass, design §8); sheet `art/contact/boss-rig-v2-windows-bench1.png` (`rigsheet v2winsheet`)
+- [x] 4.12 Bench-2 9B picks landed (carrier1-thorn s2490001, carrier5-thorn s2490002; `art/sprites/sources/boss-rig-v2/`, recipe per hull): `rigsheet v2keyup` keys the x4 from its 512 raw (carrier1 IoU 0.937 → 0.984), collect place → windows → gate → matte (27 / 56 hero layers), sheet `art/contact/boss-rig-v2-heroes-9b.png`
+- [x] 4.13 `v2manifest` draw order deterministic (equal-depth ties break on the id); `lib/game/boss_rig_parts.dart` regenerated, `parts_dart.lua --check` passes
 
 ## 5. Orchestration, sheets, ledger, bench (design §3, §6)
 - [x] 5.1 `tools/rigkit/v2.lua`: render → lineart → finish → manifest → budget → sheet, timed per step

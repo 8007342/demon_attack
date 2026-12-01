@@ -622,8 +622,14 @@ func drawOrder(r *v2Raw, t string) []string {
 		ids = append(ids, id)
 		nds[id] = loadND(filepath.Join(d, "L_"+id+"_nd.png"))
 	}
+	// ties (a mirrored pair at h = 0, b = 0 has one depth) break on the id: the map's order is random,
+	// and an unstable tie made parts.json, and so lib/game/boss_rig_parts.dart, differ run to run
 	sort.Slice(ids, func(i, j int) bool {
-		return r.Views[t].Layers[ids[i]].Depth < r.Views[t].Layers[ids[j]].Depth
+		di, dj := r.Views[t].Layers[ids[i]].Depth, r.Views[t].Layers[ids[j]].Depth
+		if di != dj {
+			return di < dj
+		}
+		return ids[i] < ids[j]
 	})
 	before := map[string]map[string]bool{} // before[a][b]: a draws before b
 	for _, a := range ids {

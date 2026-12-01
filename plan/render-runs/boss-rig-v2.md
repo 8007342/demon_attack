@@ -312,3 +312,88 @@ what keeps it out of the pipeline is the studio container's missing GPU device (
   differences), as CLAUDE.md §5 expects. Nothing ships (4B text encoder unresolved).
 - Extraction gotcha: under zsh, `git show "$R:art/…"` applies the `:a` modifier to `$R`; write `"${R}:art/…"`. The
   judge now exits 5 with a message on an empty or unreadable image.
+
+## Heroes landed: Flux-2-Klein-9B picks (2026-12-01, branch work/boss-heroes-9b)
+
+The operator accepted the Flux-2-Klein-9B licence for shipped art on 2026-12-01 (the unverified flux2-vae and the
+Qwen3-8B GGUF re-host text encoder included; licence docs on `work/licence-9b-confirm`, credits handled there). The
+picks are forge picks (CLAUDE.md §5 Autonomy); the operator may override them.
+
+**Alpha fix for the x4 upscales.** `rigsheet v2keyup RAW.png UP.png OUT.png [KEY] [DESPILL_PX]`
+(`tools/rigsheet/v2keyup.go`, fixture test `go test -run V2KeyUp ./tools/rigsheet`). It keeps only the RGB of the
+RealESRGAN x4. The key mask comes from the 512 raw: `keyTest` at the gate's own tolerance, scaled to 2048 bilinearly,
+and cut at one half. Key texels are written as pure #00FF00, and solid texels within 8 px of the key are despilled
+(G held to max(R, B)). No model ran. Cause confirmed: the x4 turns the key edge into a band of half-green texels that
+the gate counts as hull.
+
+Gate (`v2place` → `v2windows` → `v2gate --windows`, hero view p45_h+000_b+000, key #00FF00):
+
+| Candidate | raw 512 IoU | x4 IoU before | x4 IoU after `v2keyup` | bayL / bayR / core (x4 keyed, restored) | Gate |
+|---|---|---|---|---|---|
+| carrier1-thorn 9B s2490001 | 0.982 | 0.937 (fail) | **0.984** | 0.19 / 0.09 / 0.00 | pass |
+| carrier1-thorn 9B s2490002 | 0.981 | 0.933 (fail) | 0.982 | 0.75 / 1.20 / 0.00 | pass |
+| carrier5-thorn 9B s2490001 | 0.988 | 0.987 | 0.989 | 0.14 / 0.46 / 0.00 | pass |
+| carrier5-thorn 9B s2490002 | 0.988 | 0.970 | **0.988** | 0.60 / 0.28 / 0.00 | pass |
+
+The keyed x4 recovers the raw's IoU (or exceeds it slightly), so the picks ship from the x4, not the 512.
+
+**Picks** (licence spec `third-party-licence-flux-non-commercial-license-v2.1`: gate, judge and reason per pick):
+
+| Hull | Pick | v2gate (x4 keyed, after the alpha fix) | Ollama judge (bench 2 rows above) | Reason |
+|---|---|---|---|---|
+| carrier1-thorn | 9B s2490001, x4 keyed | IoU 0.984 (0.937 before the fix; raw 0.982), bayL 0.19 / bayR 0.09 / core 0.00 px, **pass** | pass, silhouette 5 / style 5 | The seed the operator liked in 4B. The cleanest prow (all anchors 0.00 on the raw after the restore), with dense thorn and horn detail. It keeps the Thornwake purple of the carrier5 pick (s2490002 turns crimson, off-family). |
+| carrier5-thorn | 9B s2490002, x4 keyed | IoU 0.988 (0.970 before the fix; raw 0.988), bayL 0.60 / bayR 0.28 / core 0.00 px, **pass** | pass, silhouette 5 / style 5 | Violet chitin and ivory spikes, the closest match to the prompt's palette. s2490001 reads grey, and the judge noted uneven lower-hull lighting and soft turrets on it. |
+
+**Committed** (picks only, no rejected candidate, no weights):
+
+| File | Bytes |
+|---|---|
+| `art/sprites/sources/boss-rig-v2/carrier1-thorn/9b-s2490001.png` (raw, sha256 dd90f7e9…, byte-identical to bench 2) | 443 306 |
+| `art/sprites/sources/boss-rig-v2/carrier1-thorn/9b-s2490001-x4.webp` (x4, lossless WebP, pixel-identical to the PNG sha256 259a2869…) | 3 536 438 |
+| `art/sprites/sources/boss-rig-v2/carrier1-thorn/recipe.json` | 5 032 |
+| `art/sprites/sources/boss-rig-v2/carrier5-thorn/9b-s2490002.png` (raw, sha256 1e03d62c…) | 504 301 |
+| `art/sprites/sources/boss-rig-v2/carrier5-thorn/9b-s2490002-x4.webp` (x4, pixel-identical to the PNG sha256 d9dcd356…) | 3 825 092 |
+| `art/sprites/sources/boss-rig-v2/carrier5-thorn/recipe.json` | 5 018 |
+| `art/contact/boss-rig-v2-heroes-9b.png` (`v2winsheet`: carrier1 x4 before the fix, then both picks keyed) | 159 116 |
+
+The x4 PNGs (7.0 and 7.4 MB) are stored as lossless WebP (`magick … -define webp:lossless=true -define webp:method=6`,
+`magick compare -metric AE` = 0). `rigsheet` reads WebP, and `v2keyup` gives byte-identical output from either.
+Each `recipe.json` names the model, the three component repos, revisions and sha256s, the request (512², 8 steps,
+cfg 1, n 1, seed, no negative prompt), the full prompt, the three reference passes with their sha256s (bundle
+`work/boss-bench-1` 5bd7fa2b), the backend and the commands.
+
+**Pipeline run** (forge, 2026-12-01; the rig outputs were already in `~/.cache/tillandsias-project/boss-rig-v2/`):
+```sh
+cd tools/rigsheet && go build -o ~/.cache/tillandsias-project/bin/rigsheet-heroes-9b . && cd ../..
+B=~/.cache/tillandsias-project/bin/rigsheet-heroes-9b; D=art/sprites/sources/boss-rig-v2/<hull>
+$B v2keyup $D/9b-s<seed>.png $D/9b-s<seed>-x4.webp X4KEY.png '#00FF00' 8
+forge-guard run --need-mb 2500 -- env RIGSHEET=$B lua tools/rigkit/finish.lua art/families/alien-carriers.json \
+    ~/.cache/tillandsias-project/boss-rig-v2 <hull> --backend comfy-gpu --seed <seed> --collect X4KEY.png
+lua tools/rigkit/v2.lua art/families/alien-carriers.json <hull> --steps manifest,budget --backend lemonade
+lua tools/rigkit/parts_dart.lua && lua tools/rigkit/parts_dart.lua --check
+```
+- Collect ran `v2shade`, then place, windows, gate and review. There was one candidate, so no review model ran.
+  `v2matte` then matted carrier1-thorn's **27 layers** and carrier5-thorn's **56 layers** of the hero view from the
+  restored pick. `fin_comp.png` is the restored pick. Budget unchanged: 9.05 MB / 13.51 MB resident (G15, tilt at ×0.5).
+- `--backend comfy-gpu --collect` is the generic collect path (as in the windows restore above). The manifest is
+  labelled `lemonade`, the backend that made the raws.
+- **Manifest determinism fixed.** Rerunning `v2manifest` changed `lib/game/boss_rig_parts.dart` (466 lines moved).
+  `drawOrder` sorted the layer ids, taken from a Go map, with an unstable sort on mean depth. Mirrored pairs at the
+  hero view share a depth, so L and R swapped from run to run. Ties now break on the id. Three reruns gave identical
+  `parts.json`. All 7 hulls were re-manifested and the Dart regenerated: the same ids and values, with only the order
+  of tied pairs changed. `parts_dart --check` passes.
+
+**Gap: stopped here (boss-rig-v2 4.6, boss-fight-console 4.5).** The finished hero layers (`fin_L_*.png`) exist
+only in the cache. Nothing in the game reads them yet:
+1. **4.6, the projection of the finished hero onto the tilt views, is not implemented.** `finish.lua` and the
+   design (§5.3) leave the 14 tilt views on the rig-only layers. `bake.py` projects picks onto the *carrier-v3*
+   `rig.py` rig, not onto the `layers.py` v2 views. Nothing calls it with a v2 hero.
+2. **Pixels in game: there is no v2 consumer.** `parts_dart.lua` exports geometry only. `boss_fight_console` 4.5
+   (the layer art replaces the composite crops) is not built.
+3. **`boss_sheet pack` was not run.** It packs the hero atlas section of `lib/game/boss_atlas.dart` from the
+   carrier-v3 bake (`bake_family.lua`: `.selected[hull]` S0, S2 and S3 picks, fitted to the `rig.py` p45_y+00 frame).
+   It never reads v2 output, so these picks would not reach the atlas. Repacking would only rebuild the carrier-v3 bake
+   of all 7 hulls (that bake is not in the cache). Routing a 9B pick through it would mean making it the hull's
+   `.selected.S0`. That pick is framed for the v2 bundle (a different letterbox from `rig.py`'s control), and S2 and
+   S3 would keep the Qwen-styled stage picks. That is a new route and a style decision, so it is left for the
+   operator and the lead.
