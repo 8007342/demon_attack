@@ -84,7 +84,7 @@
     },
     {
       "name": "Disturbed",
-      "url": "https://www.disturbed1.com/",
+      "url": "https://disturbed1.com/",
       "influence": "Tight, drop-tuned rhythm guitars and a punchy kick and snare.",
       "features": [
         {
@@ -99,7 +99,7 @@
         }
       ],
       "sources": [
-        {"org": "AudioTechnology", "title": "Forging Metal Guitars", "url": "https://www.audiotechnology.com/", "status": "snippet"},
+        {"org": "AudioTechnology", "title": "Forging Metal Guitars", "url": "https://www.audiotechnology.com/features/forging-metal-guitars", "status": "snippet"},
         {"org": "Nail The Mix", "title": "Parallel compression", "url": "https://nailthemix.com/parallel-compression", "status": "snippet"}
       ]
     }
