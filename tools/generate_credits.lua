@@ -89,6 +89,10 @@ local models={
  {name='LayerDiffuse / LayerDiffusion',license='CreativeML OpenRAIL-M',url='https://huggingface.co/LayerDiffusion/layerdiffusion-v1',source='Transparent sprite renders (art/workflows)'},
  {name='IP-Adapter Plus SDXL / h94',license='Apache-2.0',url='https://huggingface.co/h94/IP-Adapter',source='Comms portrait workflow (art/workflows/comms)'},
  {name='ControlNet Union SDXL ProMax / xinsir',license='Apache-2.0',url='https://huggingface.co/xinsir/controlnet-union-sdxl-1.0',source='Boss hero workflow (art/workflows/sprites)'},
+ -- Boss heroes (boss-rig-v2): the operator accepted Flux-2-Klein-9B for shipped art on 2026-12-01
+ -- (plan/licences-round-3.md); its credit lines are the ones that table sets.
+ {name='FLUX.2 [klein] 9B / Black Forest Labs',license='FLUX Non-Commercial License v2.1',url='https://huggingface.co/black-forest-labs/FLUX.2-klein-9B',source='Boss hero art (art/sprites/sources/boss-rig-v2)'},
+ {name='Qwen3 / Qwen',license='Apache-2.0',url='https://huggingface.co/Qwen/Qwen3-8B',source='Text encoder of FLUX.2 [klein] 9B (boss hero art)'},
  {name='Wan 2.2 VACE Fun / alibaba-pai',license='Apache-2.0',url='https://huggingface.co/alibaba-pai/Wan2.2-VACE-Fun-A14B',source='Sprite in-between workflow (art/workflows/sprites)'},
  {name='Qwen Image Edit / Comfy-Org',license='Apache-2.0',url='https://huggingface.co/Qwen/Qwen-Image-Edit-2511',source='Beach refinement provenance'},
  {name='Qwen Image Edit Lightning / lightx2v',license='Apache-2.0',url='https://huggingface.co/lightx2v/Qwen-Image-Edit-2511-Lightning',source='Beach refinement provenance'},
