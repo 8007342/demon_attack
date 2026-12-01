@@ -17,6 +17,23 @@ session. Asked which items they approve for SHIPPED game art, the operator selec
 3. **Flux-2-Klein-9B:** the FLUX Non-Commercial License v2.1 (§2.5, §3). The lead recommended against shipped use
    (§4.a "production purposes" against the GPL-3.0 game, §4); the operator chose to approve it.
 
+**Operator ruling, later on 2026-12-01: the 9B art is PROVISIONAL (hold, then replace).** memo-silverblue flagged
+(Tillandsias 2494-k9nc) what the confirmation below understated: FLUX Non-Commercial v2.1 §1.c says use "in direct
+interactions with or that has impact on end users" is not a Non-Commercial Purpose, and §4.a bars using "any data
+produced by the FLUX Model" for "any commercial or production purposes". A public game is both, whether or not it
+earns anything, as this round's own lead recommendation said (decision 3). Told this, the operator chose "Hold, then
+replace" over reverting or shipping. So: the 9B picks on `game` (1f591288, `art/sprites/sources/boss-rig-v2/`) stay
+for development only; `game` is not released to `main` while they are in it; the two hulls are re-rendered on a
+cleanly licensed route (Qwen-Image-Edit-2511, Apache-2.0, `plan/render-runs/boss-live-a5000.md`; or Krea-2 /
+Klein-4B once their open items are ruled), building on doris-windows' latest host work. The spec's requirement
+now says this. **No release: `game` is not merged into `main` while the 9B picks are in it.**
+State at the ruling (lead forge, 2026-12-01): the picks are not visible in the game. `boss-rig-v2` 4.6 and
+`boss-fight-console` 4.5 are unbuilt and `boss_sheet pack` reads only the v3 bake, so the 9B data sits only in
+`art/sprites/sources/boss-rig-v2/` and `art/contact/`. The credits page does show the FLUX 9B row with the
+§2.e(ii) disclosure (`tools/generate_credits.lua`). doris-windows (same day): nothing rendered since bench 2; host
+Lemonade has no Qwen-Image-Edit-2511 recipe (its image models: Qwen-Image-2512-GGUF, Qwen-Image-2.1-Turbo-INT8,
+Krea-2-Turbo, Flux-2-Klein-4B, Flux-2-Klein-4B-TheNoise, Flux-2-Klein-9B-GGUF, SD-Turbo, SDXL-Turbo).
+
 **Operator confirmation (2026-12-01, in the demon_attack forge on memo's host).** After bench 2 (`work/boss-live-1-cands`
 8ed81cb0: Flux-2-Klein-9B passed the rig gate and the Ollama judge on both demo hulls, `plan/render-runs/boss-rig-v2.md`),
 the lead told the operator that the 9B's VAE origin is unverified (BFL's hashes are gated) and its text encoder is a

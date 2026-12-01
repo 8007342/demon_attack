@@ -33,14 +33,19 @@ The game SHALL disclose that the boss carrier art was generated with AI, per §2
 - **THEN** a row reads "The boss carrier art was generated with AI (FLUX.2 [klein] 9B, Black Forest Labs) and then
   reviewed and post-processed for this game.", with the licence name "FLUX Non-Commercial License v2.1"
 
-### Requirement: Non-commercial use only
+### Requirement: FLUX art stays provisional and never reaches production
 
-FLUX output SHALL be used only while the game earns nothing from it: no sale, no ads, no paid tier, per §1.c and §4.a.
+FLUX output SHALL NOT reach `main` or production: §1.c excludes use "that has impact on end users" and §4.a bars
+production use of "any data produced by the FLUX Model", revenue or not. Operator ruling 2026-12-01: hold, replace.
+
+#### Scenario: A release of game is proposed
+- **WHEN** `game` is to be merged into `main` while FLUX-made picks are in it
+- **THEN** the release waits until those picks are replaced by a cleanly licensed render (for example the Apache-2.0
+  Qwen-Image-Edit route, `plan/render-runs/boss-live-a5000.md`)
 
 #### Scenario: Monetisation is proposed
 - **WHEN** any change would sell the game or earn revenue from it
-- **THEN** the FLUX-made art is replaced (for example by the Apache-2.0 Qwen-Image-Edit route,
-  `plan/render-runs/boss-live-a5000.md`) before that change ships
+- **THEN** no FLUX-made art is in the build
 
 ### Requirement: Never distribute the model
 
