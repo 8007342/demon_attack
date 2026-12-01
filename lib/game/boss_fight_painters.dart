@@ -104,8 +104,11 @@ class BossDebrisLayer {
       if (!identical(carrier, _fight)) _pending.clear();
       _fight = carrier;
       _heroKey = key;
+      // boss-fight-console 4.4: the rig's breakaway geometry when the hull
+      // has it, else crops placed from its modules.
       planner.reset(
-        BossDebrisCatalogue.crops(route, modules: modulesOf(armada.hero)),
+        bossRigCatalogue(route, key) ??
+            BossDebrisCatalogue.crops(route, modules: modulesOf(armada.hero)),
       );
     }
     for (var i = _pending.length - 1; i >= 0; i--) {
@@ -142,7 +145,9 @@ class BossDebrisLayer {
     ui.Image? image;
     Rect? src;
     final comp = armada.composite();
-    if (part.layer == null && comp != null) {
+    // The pixels: a crop of the live composite (a rig part names its
+    // `layer`, but no layer art ships yet, operator 2026-12-01).
+    if (comp != null) {
       final hull = Rect.fromLTWH(r.left, r.top, r.width, r.height);
       final cut = hull.intersect(comp.rect);
       if (cut.width > 2 && cut.height > 2) {

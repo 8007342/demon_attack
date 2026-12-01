@@ -101,6 +101,17 @@ composite is disposed when the damage stage changes). A crop outside the composi
 piece pops outward and tumbles down (deterministic per part id, no random stream), shrinks as it sinks and fades in
 its last 40 %, 2.4 s. At most 28 fly. With Reduced effects: only the big pieces, a third of the spin, no ember edge.
 
+### 3.4 The rig catalogue (boss-rig-v2 hand-off, 2026-12-01)
+`tools/rigkit/parts_dart.lua` turns each hull's `parts.json` (hero view) into `lib/game/boss_rig_parts.dart`: one
+record per breakaway piece, a `layer` pack whole, a `components` pack (thin spikes) one per visible component; gates
+and runtime slots excluded. The units are the live hero atlas's, so no scale. `bossRigCatalogue(route, hull)` maps the
+rig's release onto the model's events: `armour:N` → `plate:2N-1`; `hatch:N` → hatch `uN` on the piece's side;
+`collapse` → `bossWreckFalls` for the carapace and prow, the slot's `bossModuleLost` for any other module (it tears
+away whole); the crops' hatch and shield pieces stay. A (stage, key) group cascades 0.06 s apart (≤ 1.2 s), and the
+collapse sweep ends by 2.4 s. A hull without rig geometry keeps §3.2. **Geometry only:** each piece names its rig
+`layer`, but its pixels are still cropped from the live composite, so the debris matches the hull drawn; the operator
+chose this over shipping the rig-only finish as stand-in art (2026-12-01). The layer art drops in with task 4.5.
+
 ## 4. Tests
 `test/boss_fight_console_test.dart`: the start (every run and difficulty: 20 lives, chosen route and difficulty,
 unranked, no loom, `bossRise`), the set picker, the finish (won: no `travel`/`completed`, the collapse events; skip;

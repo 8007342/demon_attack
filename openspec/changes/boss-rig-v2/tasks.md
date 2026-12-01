@@ -8,7 +8,7 @@
 - [x] 1.2 `rigkit.fracture_groups`, `hatch_release`, `verify_hatch_rows`; `rig.py --check` gates coverage (every prim in one group), stages and the hatch rows
 - [x] 1.3 `tools/rigkit/layers.py`: per stored view, composite clay / mat / nd and every group alone (cropped nd + mat), pivots, roots, per-component root, axis, length, size class and release
 - [x] 1.4 `rigsheet v2manifest`: `parts.json` (`demon-attack.boss-parts/v1`) with draw order from per-pixel depth, mirror rule, component packing and resident bytes
-- [ ] 1.5 Hand-off to `boss-fight-console`: the debris interface reads `parts.json` (they own the consumer; this change owns the format)
+- [x] 1.5 Hand-off to `boss-fight-console`: the debris interface reads `parts.json` (they own the consumer; this change owns the format): `tools/rigkit/parts_dart.lua` → `lib/game/boss_rig_parts.dart`, read by `bossRigCatalogue` (boss-fight-console design §3.4)
 
 ## 2. Tilt grid and budget (design §2)
 - [x] 2.1 `rigkit.view_basis3 / view_tag3 / views_v2` (pitch, heading, bank; mirror-reduced storage)
