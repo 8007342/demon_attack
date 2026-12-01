@@ -17,6 +17,17 @@ session. Asked which items they approve for SHIPPED game art, the operator selec
 3. **Flux-2-Klein-9B:** the FLUX Non-Commercial License v2.1 (§2.5, §3). The lead recommended against shipped use
    (§4.a "production purposes" against the GPL-3.0 game, §4); the operator chose to approve it.
 
+**Operator ruling, later on 2026-12-01: the 9B art is PROVISIONAL (hold, then replace).** memo-silverblue flagged
+(Tillandsias 2494-k9nc) what the confirmation below understated: FLUX Non-Commercial v2.1 §1.c says use "in direct
+interactions with or that has impact on end users" is not a Non-Commercial Purpose, and §4.a bars using "any data
+produced by the FLUX Model" for "any commercial or production purposes". A public game is both, whether or not it
+earns anything, as this round's own lead recommendation said (decision 3). Told this, the operator chose "Hold, then
+replace" over reverting or shipping. So: the 9B picks on `game` (1f591288, `art/sprites/sources/boss-rig-v2/`) stay
+for development only; `game` is not released to `main` while they are in it; the two hulls are re-rendered on a
+cleanly licensed route (Qwen-Image-Edit-2511, Apache-2.0, `plan/render-runs/boss-live-a5000.md`; or Krea-2 /
+Klein-4B once their open items are ruled), building on doris-windows' latest host work. The spec's requirement
+now says this.
+
 **Operator confirmation (2026-12-01, in the demon_attack forge on memo's host).** After bench 2 (`work/boss-live-1-cands`
 8ed81cb0: Flux-2-Klein-9B passed the rig gate and the Ollama judge on both demo hulls, `plan/render-runs/boss-rig-v2.md`),
 the lead told the operator that the 9B's VAE origin is unverified (BFL's hashes are gated) and its text encoder is a
