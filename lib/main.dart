@@ -1741,6 +1741,96 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
         model.clock < heartNoticeUntil &&
         model.mode != RunMode.paused;
     final noticeTop = compact ? 2.0 : 8.0;
+    // --- portrait-comms-top: on phones the radio toasts (and the heart
+    // notice) sit at the very top of the cabinet, over the HUD band: they
+    // are temporary, so they may hide the score and lives for a moment
+    // instead of the arena's top, where the sentinels dive. The bonus
+    // briefing card (it takes taps and needs the arena's height) keeps
+    // its dock in the arena.
+    final briefing = transitions.briefingVisible(squadComms);
+    final dockOnTop = compact && !briefing;
+    final showDock =
+        compact && model.mode != RunMode.paused && !transitions.showingCard;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        _cabinetColumn(
+          bounds,
+          compact,
+          heartUp && !dockOnTop,
+          noticeTop,
+          showDock && !dockOnTop,
+        ),
+        if (dockOnTop && heartUp) _heartNoticeBox(noticeTop, compact),
+        if (dockOnTop && showDock)
+          Positioned(
+            key: const ValueKey('comms-hud-stack'),
+            left: 4,
+            right: 4,
+            top: heartUp ? noticeTop + _heartNoticeHeight + 2 : 2,
+            child: CommsAtlasScope(child: _commsDock(null)),
+          ),
+      ],
+    );
+  }
+
+  /// The heart-piece notice, centred at [top] (mobile-top-trim sizes it).
+  Widget _heartNoticeBox(double top, bool compact) => Positioned(
+    top: top,
+    left: 8,
+    right: 8,
+    child: IgnorePointer(
+      child: Center(
+        child: Container(
+          key: const ValueKey('heart-notice'),
+          height: compact ? _heartNoticeHeight : null,
+          alignment: compact ? Alignment.center : null,
+          padding: EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: compact ? 0 : 8,
+          ),
+          color: const Color(0xE8080D18),
+          child: Text(
+            heartNotice!,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: Color(0xFFFFD594),
+              fontSize: 14,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  /// The compact radio dock ([CommsHudStack]), headed by [banner] (the
+  /// bonus briefing's urgent-mission card) when one is up.
+  Widget _commsDock(Widget? banner) => CommsHudStack(
+    director: squadComms.director,
+    now: squadComms.now,
+    dimmed: model.combat && model.invulnerable > .4 && model.levelClock > 2.5,
+    hideTransmission: false,
+    // --- bonus briefing: the urgent-mission card heads the dock and ends
+    // above the ship row. --- portrait-comms-lanes: and the transition
+    // chatter's lines show over the clouds instead.
+    hide: {
+      ...transitions.briefingHidden(squadComms),
+      ...transitions.chatterHidden(squadComms),
+    },
+    banner: banner,
+  );
+
+  /// The HUD band, the arena and the controller. [heartUp]: the heart notice
+  /// shows at the arena's top; [dockInArena]: the compact dock does too
+  /// (only under the bonus briefing card since portrait-comms-top).
+  Widget _cabinetColumn(
+    BoxConstraints bounds,
+    bool compact,
+    bool heartUp,
+    double noticeTop,
+    bool dockInArena,
+  ) {
     return Column(
       children: [
         Container(
@@ -1782,35 +1872,7 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
                       child: GameWidget(game: _arenaProxy, autofocus: false),
                     ),
                   ),
-                  if (heartUp)
-                    Positioned(
-                      top: noticeTop,
-                      left: 8,
-                      right: 8,
-                      child: IgnorePointer(
-                        child: Center(
-                          child: Container(
-                            key: const ValueKey('heart-notice'),
-                            height: compact ? _heartNoticeHeight : null,
-                            alignment: compact ? Alignment.center : null,
-                            padding: EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: compact ? 0 : 8,
-                            ),
-                            color: const Color(0xE8080D18),
-                            child: Text(
-                              heartNotice!,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                color: Color(0xFFFFD594),
-                                fontSize: 14,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
+                  if (heartUp) _heartNoticeBox(noticeTop, compact),
                   // --- cinematic flow: the opening tip card, the carrier
                   // alert, or a sector transition's medal flourish (no
                   // cards, no strips, no floating text; the radio line on
@@ -1828,36 +1890,19 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
                       ),
                     ),
                   // --- end fluid transitions
-                  // --- squad comms: compact dock at the top of the arena,
-                  // below the HUD band so score, lives and hearts stay
-                  // readable; it dims while the player is being hit.
+                  // --- squad comms: compact dock at the top of the arena
+                  // while the bonus briefing card heads it; otherwise it
+                  // sits over the HUD band (portrait-comms-top, above).
                   // The interlude card is the radio while it is up.
-                  if (!CommsLayout.of(bounds.biggest).side &&
-                      model.mode != RunMode.paused &&
-                      !transitions.showingCard)
+                  if (dockInArena)
                     Positioned(
                       key: const ValueKey('comms-hud-stack'),
                       left: 4,
                       right: 4,
                       top: heartUp ? noticeTop + _heartNoticeHeight + 2 : 2,
                       child: CommsAtlasScope(
-                        child: CommsHudStack(
-                          director: squadComms.director,
-                          now: squadComms.now,
-                          dimmed:
-                              model.combat &&
-                              model.invulnerable > .4 &&
-                              model.levelClock > 2.5,
-                          hideTransmission: false,
-                          // --- bonus briefing: the urgent-mission card
-                          // heads the dock and ends above the ship row.
-                          // --- portrait-comms-lanes: and the transition
-                          // chatter's lines show over the clouds instead.
-                          hide: {
-                            ...transitions.briefingHidden(squadComms),
-                            ...transitions.chatterHidden(squadComms),
-                          },
-                          banner: transitions.briefingVisible(squadComms)
+                        child: _commsDock(
+                          transitions.briefingVisible(squadComms)
                               ? _briefingCard(
                                   shipRowTop(area.biggest) -
                                       (heartUp
