@@ -191,3 +191,26 @@ lua tools/vlm_judge/judge.lua --out $D/judge.jsonl $D/carrier1-thorn-clay.png $D
 - The clay reference itself touches the left and right edges (claws, 0.22), so the crop check must stay relative.
 - Mask: the second `-opaque` runs at `-fuzz 0`. A first version kept the 30 % fuzz and counted near-black hull as
   key (candidate key share 0.86 against 0.58), which is exactly the dark-prow case; fixed before this table.
+
+### Ollama judge on bench 2: Flux-2-Klein-9B, host-side (2026-12-01)
+
+Raws: `work/boss-live-1-cands` 8ed81cb0 (`art/bench/boss-bundle-2/results/`, pushed by doris-windows straight to
+GitHub; fetched read-only through the forge proxy as `https://github.com/8007342/demon_attack`, without `.git`, because
+the forge's `insteadOf` rewrites the `.git` URL to the mirror, which never exports branches created upstream). The
+512² raws were judged, not the x4 upscales (they soften the key edge; the gate's IoU drops to 0.85-0.97 on them).
+
+| Candidate | VLM silhouette / style | edge cover L/R (ref) | key share (ref) | Verdict |
+|---|---|---|---|---|
+| carrier1-thorn 9B s2490001 | 5 / 5 | 0.24 / 0.23 (0.22 / 0.22) | 0.580 (0.580) | pass |
+| carrier1-thorn 9B s2490002 | 5 / 5 | 0.23 / 0.24 (0.22 / 0.22) | 0.580 (0.580) | pass |
+| carrier5-thorn 9B s2490001 | 5 / 4 | 0.12 / 0.12 (0.12 / 0.12) | 0.443 (0.439) | pass; "uneven lighting on the lower hull", "turret details lack sharpness" |
+| carrier5-thorn 9B s2490002 | 5 / 5 | 0.12 / 0.12 (0.12 / 0.12) | 0.454 (0.439) | pass |
+
+- Second opinion on the gate's provisional picks (work/boss-rig-live-1 8995b3c9): **agree**, carrier1-thorn s2490001 and
+  carrier5-thorn s2490002. The judge ties the two carrier1 seeds; by eye s2490001 keeps the Thornwake purple of the
+  carrier5 pick, while s2490002 turns crimson with a glowing violet spine (striking, off-family).
+- Against bench 1 (4B): style 5 instead of 4 on three of four, and the prows are visibly lighter (bays and mouth
+  readable), the issue the window restore had to fight.
+- Shipping is blocked on licence, not quality: the 9B recipe's VAE origin is unverified (BFL hashes gated) and its
+  text encoder is a Qwen3-8B GGUF re-host (bench-2 README). Operator decision needed before any pick is committed
+  under `art/sprites/sources/`.

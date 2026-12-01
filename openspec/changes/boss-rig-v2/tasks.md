@@ -45,4 +45,5 @@
 ## 6. Ollama VLM judge (work/ollama-judge; design: plan/asset-pipeline/consistency-techniques.md "VLM-as-judge")
 - [x] 6.1 `tools/vlm_judge/judge.lua`: candidate vs the rig's clay reference through a local Ollama VLM (`qwen3-vl:8b`, JSON schema, temperature 0), plus reference-relative pixel checks (edge bleed, missing key); reject-only, `v2gate` stays authoritative
 - [x] 6.2 Calibration on benchmark 1 (ledger "## Ollama judge (2026-12-01)")
-- [ ] 6.3 Judge the live-run candidates (`work/boss-live-1-cands`) and feed `reject` into `finish.lua --review`
+- [x] 6.3 Judge the live-run candidates (`work/boss-live-1-cands`, bench 2, 9B): all four pass; picks agreed (ledger)
+- [ ] 6.4 Feed `reject` into `finish.lua --review` and judge the A5000 Qwen candidates when they land
