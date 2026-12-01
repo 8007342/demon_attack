@@ -34,7 +34,8 @@ async function render(key, { bank = false, seconds = 4, solo = null, trims = tru
     for (const s of Object.values(map.songs)) { s.masks = masks(s.masks); for (const x of Object.values(s.sections)) { x.masks = masks(x.masks); x.tracks = list(x.tracks); } }
     return map;
   } : null;
-  const p = await page(undefined, { bank, scoreFilter, trims });
+  // studio-production: the tone chain's calibration is a rung-0 contract (the production chain's rungs add on top).
+  const p = await page(undefined, { bank, scoreFilter, trims, production: bank ? { rung: 0 } : null });
   p.audio.song({ song, section, at: -1, quantum: 'bar', enter: 'start', tier: Number(tier), reason: 'test' });
   return { p, out: await p.render(seconds) };
 }

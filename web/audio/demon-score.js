@@ -350,8 +350,11 @@
     // --- demon-choir: choir.json is fetched beside bank.json (desktops only: the choir has no phone tier) and joins it.
     const bankJson = name => Promise.resolve().then(() => fetch(new URL(name, bankRoot)))
       .then(r => (r.ok ? r.json() : null)).catch(() => null);
+    // --- studio-production: the spec, once fetched, so the production chain can be built before any note plays.
+    let bankSpecValue = null;
     const bankSpec = () => (bankFetch ||= Promise.all([bankJson('bank.json'), phoneClass() ? null : bankJson('choir.json')])
-      .then(([main, choir]) => joinBanks(main, choir)));
+      .then(([main, choir]) => joinBanks(main, choir))
+      .then(spec => { bankSpecValue = spec; if (context) refreshProduction(Math.max(scheduledUntil, context.currentTime)); return spec; }));
     if (bankOn) bankSpec();
     let bank = null, bankLoading = null;
     const bankState = { present: false, tier: null, sprites: 0, loaded: 0, skipped: 0, failedSprites: 0, decodedBytes: 0, budget: 0,
@@ -929,7 +932,7 @@
     let prodWant = prodChoice(), prod = null, direct = null, echoSet = false;
     const prodTrace = [];   // the last 512 produced sampled notes { role, pitch, at, zones } (tests and the meter)
     const retired = [];
-    const prodData = () => bank?.spec?.production || null;
+    const prodData = () => bank?.spec?.production || bankSpecValue?.production || null;
     function prodRung() {
       const spec = prodData();
       if (!spec) return 0;
@@ -994,6 +997,9 @@
         m = series(m, [bq(['highpass', clamp(T.highpass, 10, 200, 30), -3.0103, 0]), bq(['lowshelf', clamp(ls[0], 20, 1000, 120), .7, clamp(ls[1], -12, 12, 0)]),
           bq(['highshelf', clamp(hs[0], 1000, 16000, 6000), .7, clamp(hs[1], -12, 12, 0)])]);
       }
+      // Every master path has the same latency (one look-ahead), so a crossfade between two chains, or with the
+      // direct path, never sums a signal with a late copy of itself.
+      if (!S.glue) { const pad = keep(node('createDelay', .05)); if (pad) { pad.delayTime.value = COMP_LATENCY; m.connect(pad); m = pad; } }
       const level = g(dbGain(cfg.outputDb)), master = g(0);
       m.connect(level); level.connect(master); master.connect(out);
       mix.connect(mixIn);
@@ -1108,16 +1114,27 @@
     function refreshProduction(at) {
       if (!context || !mix) return;
       const spec = prodData();
-      const cfg = bankOn && bank && spec ? productionSpec(spec, prodRung(), { phone: phoneClass(), off: prodWant.off }) : null;
+      const cfg = bankOn && spec ? productionSpec(spec, prodRung(), { phone: phoneClass(), off: prodWant.off }) : null;
       const want = cfg && cfg.rung > 0 ? cfg : null;
       if ((prod?.cfg.key ?? null) === (want?.key ?? null)) return;
       const t = Math.max(at ?? 0, context.currentTime);
-      if (want && !direct) { mix.disconnect(); direct = gainNode(1); mix.connect(direct); direct.connect(out); }
+      // Nothing sounds yet (the usual case: the chain is built as bank.json arrives, before the first note): switch at
+      // once. Otherwise crossfade over 50 ms.
+      const quiet = !current && !pending && voices.size === 0;
+      const set = (param, value) => { if (quiet) { param.cancelScheduledValues?.(0); param.value = value; } else ramp(param, value, t); };
+      if (want && !direct) {
+        // The direct path carries the same latency as a chain (one look-ahead). Inserting that delay into a live path
+        // would jump the music by 6 ms, so mid-music its pad goes in once the path has faded out (tick()).
+        mix.disconnect(); direct = gainNode(1); mix.connect(direct);
+        direct.pad = node('createDelay', .05);
+        if (direct.pad) direct.pad.delayTime.value = COMP_LATENCY;
+        if (quiet && direct.pad) { direct.connect(direct.pad); direct.pad.connect(out); } else { direct.connect(out); direct.padAt = direct.pad ? t + .3 : null; }
+      }
       if (prod) { for (const [gn] of prod.fades) ramp(gn.gain, 0, t); retired.push({ inst: prod, at: t + 8 }); }
       prod = want ? buildProduction(want) : null;
-      if (prod) for (const [gn, v] of prod.fades) ramp(gn.gain, v, t);
-      if (direct) ramp(direct.gain, prod ? 0 : 1, t);
-      if (hall?.direct) ramp(hall.direct.gain, prod?.hallGain ? 0 : 1, t);
+      if (prod) for (const [gn, v] of prod.fades) set(gn.gain, v);
+      if (direct) set(direct.gain, prod ? 0 : 1);
+      if (hall?.direct) set(hall.direct.gain, prod?.hallGain ? 0 : 1);
       setEcho(t);
       applyVariant(t);
       pickTrims();
@@ -1319,6 +1336,7 @@
       if (!context) return;
       const now = context.currentTime;
       while (retired.length && retired[0].at <= now) disposeProduction(retired.shift().inst);
+      if (direct?.padAt && now >= direct.padAt && prod) { direct.disconnect(); direct.connect(direct.pad); direct.pad.connect(out); direct.padAt = null; }
       if (scheduledUntil < now) scheduledUntil = now;  // fell behind (a long frame): never schedule into the past
       let guard = 0;
       while (scheduledUntil < until - 1e-9 && guard++ < 64) {
@@ -1469,6 +1487,7 @@
       context = ctx;
       buildBuses();
       scheduledUntil = context.currentTime;
+      if (bankOn) refreshProduction(context.currentTime);   // studio-production: before the first note, when bank.json is in
       flushWanted();
       // The bank after the score: the music never waits for it.
       if (bankOn) startBank();

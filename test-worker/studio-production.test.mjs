@@ -115,6 +115,7 @@ test('studio-production: the parallel kit sums in phase (a click through dry and
   assert.equal(g.latency.drums, .006, 'drums are scheduled one look-ahead early');
   const ctx = p.context, buffer = ctx.createBuffer(1, 4800, 48000);
   buffer.getChannelData(0)[0] = .5;
+  await p.render(.3);   // past the 50 ms fade from the direct path
   const src = ctx.createBufferSource(); src.buffer = buffer; src.connect(g.kit.sum); src.start(ctx.currentTime + .01);
   const { L } = await p.render(.15);
   let max = 0; for (const v of L) max = Math.max(max, Math.abs(v));

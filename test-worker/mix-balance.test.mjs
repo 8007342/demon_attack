@@ -143,6 +143,8 @@ test('ducking never moves the score: bar-quantised moves land on the same times 
 
 // --- mix-retune: the score's section trims (web/audio/score/mix-trim.json, from tools/mix_meter/trim.mjs).
 const trimFile = JSON.parse(await readFile(new URL('../web/audio/score/mix-trim.json', import.meta.url), 'utf8'));
+// studio-production: the bank plays its production rung (bank.json `production.default`), whose trims are their own block.
+const prodDefault = JSON.parse(await readFile(new URL('../web/audio/bank/bank.json', import.meta.url), 'utf8')).production?.default ?? 0;
 const scoreMap = JSON.parse(await readFile(new URL('../web/audio/score/score.json', import.meta.url), 'utf8'));
 
 test('the trim table covers every section and tier and narrows them to 2 LU', () => {
@@ -204,12 +206,13 @@ test('the bank trims cover every case and land the sampled score on the synth to
 });
 
 test('with the bank on, the player uses the bank trims (and the synth trims when it is off)', { skip: !trimFile.bank && 'no bank in mix-trim.json' }, async () => {
-  for (const bank of [false, true]) {
-    const p = await page({}, { clip, bank });
+  for (const [bank, rung] of [[false, null], [true, 0], [true, null]]) {
+    const p = await page({}, { clip, bank, production: rung === null ? null : { rung } });
     start(p, 'k', 'B', 3);
     await p.render(1);
-    const want = (bank ? trimFile.bank.trims : trimFile.trims)['k:B@3'] ?? 0;
-    assert.equal(p.audio.state.score.trimDb, want, `bank ${bank}`);
+    const r = rung ?? prodDefault;
+    const want = (bank ? trimFile.bank.rungs?.[r]?.trims ?? trimFile.bank.trims : trimFile.trims)['k:B@3'] ?? 0;
+    assert.equal(p.audio.state.score.trimDb, want, `bank ${bank}, rung ${r}`);
     assert.equal(p.audio.state.score.bank.enabled, bank);
   }
 });
