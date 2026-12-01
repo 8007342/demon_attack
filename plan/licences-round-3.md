@@ -26,7 +26,13 @@ replace" over reverting or shipping. So: the 9B picks on `game` (1f591288, `art/
 for development only; `game` is not released to `main` while they are in it; the two hulls are re-rendered on a
 cleanly licensed route (Qwen-Image-Edit-2511, Apache-2.0, `plan/render-runs/boss-live-a5000.md`; or Krea-2 /
 Klein-4B once their open items are ruled), building on doris-windows' latest host work. The spec's requirement
-now says this.
+now says this. **No release: `game` is not merged into `main` while the 9B picks are in it.**
+State at the ruling (lead forge, 2026-12-01): the picks are not visible in the game. `boss-rig-v2` 4.6 and
+`boss-fight-console` 4.5 are unbuilt and `boss_sheet pack` reads only the v3 bake, so the 9B data sits only in
+`art/sprites/sources/boss-rig-v2/` and `art/contact/`. The credits page does show the FLUX 9B row with the
+§2.e(ii) disclosure (`tools/generate_credits.lua`). doris-windows (same day): nothing rendered since bench 2; host
+Lemonade has no Qwen-Image-Edit-2511 recipe (its image models: Qwen-Image-2512-GGUF, Qwen-Image-2.1-Turbo-INT8,
+Krea-2-Turbo, Flux-2-Klein-4B, Flux-2-Klein-4B-TheNoise, Flux-2-Klein-9B-GGUF, SD-Turbo, SDXL-Turbo).
 
 **Operator confirmation (2026-12-01, in the demon_attack forge on memo's host).** After bench 2 (`work/boss-live-1-cands`
 8ed81cb0: Flux-2-Klein-9B passed the rig gate and the Ollama judge on both demo hulls, `plan/render-runs/boss-rig-v2.md`),
