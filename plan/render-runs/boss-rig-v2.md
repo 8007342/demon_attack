@@ -155,3 +155,33 @@ RIGSHEET=$B lua tools/rigkit/finish.lua art/families/alien-carriers.json COPY ca
   heads.
 - Licences: Flux-2-Klein-4B output is approved by the operator except its text encoder
   (`plan/licences-round-3.md`, "Operator decisions"); nothing from it ships until that is resolved.
+
+## Live lemonade run 1 (2026-12-01, forge on doris-windows' host, Tillandsias v56.11.30.1)
+
+Task 4.7, first attempt from the forge through the relay `http://127.0.0.1:13305/api/v1`. `GET /models` lists 27.
+Both demo hulls were re-rendered first (the forge reset wiped `~/.cache`): carrier1-thorn 15 views / 27 parts / 9.05 MB
+resident; carrier5-thorn 15 views / 58 groups / 661 renders in 120.7 s Blender CPU (peak RSS 1732 MB) / 13.51 MB resident.
+
+The family's `finish.lemonade` is now benchmark 1's option (a): Flux-2-Klein-4B `/images/edits`, 512², refs clay,
+depth and lineart, n=1 per request, `candidates: 2` (seeds 2490001, 2490002, sequential), `upscale: false`.
+`finish.lua` loops the seeds and upscales each raw when `upscale` is true (a raw is kept if the upscale fails).
+Fixed on the way: `finish.lua`'s `L()` returned jq's second value, so `tonumber(L(k))` raised "base out of range".
+
+| Hull | Job | Result |
+|---|---|---|
+| carrier5-thorn | 512², 3 refs, 8 steps, s2490001 / s2490002 | `EOF` at 121 s / 120 s |
+| carrier1-thorn | 512², 3 refs, 6 steps, s2490001 / s2490002 | `EOF` at 121 s / 120 s |
+| carrier5-thorn | 512², 3 refs, 6 steps, s2490001 / s2490002 | `EOF` at 120 s / 119 s |
+| carrier1-thorn | 512², clay only, 4 steps, s2490001 (probe) | `EOF` at 120.1 s |
+| (relay check) | SD-Turbo `/images/generations` 512², 1 step | 200 in 26 s |
+
+- The relay read the upstream response under a 120 s idle cap; a warm option (a) edit takes ~123 s (bench 1) and even
+  4 steps with one ref did not fit (the steps are not the cost: load and ref encoding are). doris-windows confirmed it;
+  the fix (media routes wait 600 s) is Tillandsias #1808 (2514-ridl), with the missing `/images/upscale` route
+  (`refused:lemonade-relay:route-not-allowed`, 2512-rups). Both need a tray release.
+- No candidate exists, so nothing was gated and the rig-only layers stay. No raw is committed.
+- Next, once #1808 is installed: rerun `lua tools/rigkit/v2.lua art/families/alien-carriers.json <hull> --steps
+  finish,manifest,budget,sheet --backend lemonade --seed 2490001` (steps back to 8, `upscale: true`), then a
+  Flux-2-Klein-9B-GGUF pass (approved for shipped art, f3a91416; its text encoder and VAE origins still to be verified
+  by hash). Candidates go to `work/boss-live-1-cands` with a `results.jsonl` for the Ollama judge
+  (demon_attack-forge-memo, `work/ollama-judge`).

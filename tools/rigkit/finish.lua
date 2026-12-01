@@ -153,17 +153,34 @@ function M.run(o)
   local bench = jobs .. '/bundle-' .. hero
   assert(sh(q(BIN) .. ' v2bench ' .. q(o.out) .. ' ' .. q(o.hull) .. ' ' .. q(bench) .. ' 1024 ' .. q(hero)))
   o.prompt_text, o.negative = M.prompt(o.family, o.hull)
-  local L = function(k) return jq(o.family, '.finish.lemonade.' .. k) end
+  local L = function(k) return (jq(o.family, '.finish.lemonade.' .. k)) end
   o.lemonade_base = os.getenv('LEMONADE_BASE_URL') or L('base')
   if o.backend == 'lemonade' then
-    local job = jobs .. '/lemonade-' .. hero .. '.json'
-    write(job, enc({ base = o.lemonade_base, model = L('edit_model'), prompt = o.prompt_text, negative_prompt = o.negative,
-      refs = { bench .. '/' .. hero .. '_clay.png', bench .. '/' .. hero .. '_depth.png', bench .. '/' .. hero .. '_lineart.png' },
-      size = L('size'), n = tonumber(L('n')), steps = tonumber(L('steps')), cfg_scale = tonumber(L('cfg_scale')),
-      seed = o.seed, out_prefix = jobs .. '/lemonade-' .. hero, timeout_s = 900 }))
-    local out = read(q(BIN) .. ' lemonade edit ' .. q(job))
+    -- option (a), benchmark 1: one request per candidate (n=1), sequential, seeds seed, seed+1, ...;
+    -- then an optional x4 upscale of each raw (finish.lemonade.upscale; v2place scales a 512 raw otherwise)
     local raws = {}
-    for p in out:gmatch('"([^"]+%.png)"') do raws[#raws + 1] = p end
+    local seed0 = o.seed or 2490001
+    for k = 0, math.max(1, tonumber(L('candidates')) or 1) - 1 do
+      local s = seed0 + k
+      local prefix = jobs .. '/lemonade-' .. hero .. '-s' .. s
+      local job = prefix .. '.json'
+      write(job, enc({ base = o.lemonade_base, model = L('edit_model'), prompt = o.prompt_text,
+        refs = { bench .. '/' .. hero .. '_clay.png', bench .. '/' .. hero .. '_depth.png', bench .. '/' .. hero .. '_lineart.png' },
+        size = L('size'), n = tonumber(L('n')), steps = tonumber(L('steps')), cfg_scale = tonumber(L('cfg_scale')),
+        seed = s, out_prefix = prefix, timeout_s = 900 }))
+      local t0 = os.time()
+      local out = read(q(BIN) .. ' lemonade edit ' .. q(job))
+      io.stderr:write(string.format('lemonade edit s%d: %d s\n', s, os.time() - t0))
+      for p in out:gmatch('"([^"]+%.png)"') do
+        if L('upscale') == 'true' then
+          local uj = p:gsub('%.png$', '_x4.json')
+          write(uj, enc({ base = o.lemonade_base, model = L('upscale_model'), image = p, out_prefix = p:gsub('%.png$', '_x4'), timeout_s = 300 }))
+          local up = read(q(BIN) .. ' lemonade upscale ' .. q(uj)):match('"([^"]+%.png)"')
+          if up then p = up else io.stderr:write('lemonade upscale failed for ' .. p .. '; keeping the raw\n') end
+        end
+        raws[#raws + 1] = p
+      end
+    end
     M.collect(o, hero, raws)
   elseif o.backend == 'comfy-gpu' then
     if o.raws and #o.raws > 0 then
