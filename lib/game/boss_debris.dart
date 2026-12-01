@@ -11,6 +11,7 @@
 // another [BossDebrisCatalogue] whose parts name their [BossDebrisPart.layer].
 import 'dart:math' as math;
 
+import 'boss_rig_parts.dart';
 import 'carrier_hatches.dart';
 import 'game_events.dart';
 
@@ -52,6 +53,7 @@ class BossDebrisPart {
     this.key,
     this.layer,
     this.size = 1,
+    this.stagger = 0,
   });
 
   /// Stable id (`hatch:U1L:a`, `plate:3:r`, `module:wing:l`, …).
@@ -73,6 +75,10 @@ class BossDebrisPart {
 
   /// Relative heft 0.5–2 (a heavier piece falls straighter and spins less).
   final double size;
+
+  /// Seconds after its release event (a rig stage sheds many pieces: they
+  /// cascade instead of leaving in one frame).
+  final double stagger;
 }
 
 /// A release: [part] leaves the hull [delay] s after the event.
@@ -241,6 +247,80 @@ class BossDebrisCatalogue {
   }
 }
 
+// --- boss-fight-console 4.4 / boss-rig-v2 1.5: the rig's breakaway geometry
+extension BossRigCatalogue on BossDebrisCatalogue {
+  /// The rig stage → event mapping: `armour:N` → the model's odd armour step
+  /// `plate:2N-1`; `hatch:N` → hatch `uN` on the piece's side; `shield`;
+  /// `collapse` → the slot's wreck (the carapace and prow) or, for any other
+  /// slot, its form change (`bossModuleLost`), so a module tears away whole
+  /// when the model says it does. A stage the fight never reaches falls at
+  /// `bossCollapseStart` with everything else left (the planner's sweep).
+  static (BossDebrisStage, String?) stageOf(BossRigPart p) {
+    final r = p.release;
+    final n = int.tryParse(r.split(':').last) ?? 1;
+    if (r.startsWith('armour:')) {
+      return (BossDebrisStage.armour, 'plate:${2 * n - 1}');
+    }
+    if (r.startsWith('hatch:')) {
+      return (BossDebrisStage.hatch, 'u$n${p.pivotX < 0 ? 'L' : 'R'}');
+    }
+    if (r == 'shield') return (BossDebrisStage.shield, null);
+    if (p.slot == 'carapace' || p.slot == 'prow') {
+      return (BossDebrisStage.collapse, p.slot);
+    }
+    return (BossDebrisStage.module, p.slot);
+  }
+
+  /// Heft from the rig's size class (a component `s`/`m`/`l`, or a whole
+  /// layer `body`): small pieces are skipped with Reduced effects.
+  static double heftOf(BossRigPart p) => switch (p.heft) {
+    's' => .6,
+    'm' => .9,
+    'l' => 1.4,
+    _ => p.kind == 'body' ? 2.0 : 1.4,
+  };
+
+  /// Each (stage, key) group cascades this far apart, at most [maxCascade].
+  static const cascade = .06, maxCascade = 1.2;
+}
+
+/// The catalogue of hero hull [hull] for tour [route]: the rig's pieces
+/// ([bossRigParts], pixels still cropped from the live composite), plus the
+/// hatch and shield crops of [BossDebrisCatalogue.crops] (the runtime hatch
+/// slots are not rig layers). Null when the hull has no rig geometry.
+BossDebrisCatalogue? bossRigCatalogue(int route, String? hull) {
+  final rig = bossRigParts[hull];
+  if (rig == null || rig.isEmpty) return null;
+  final parts = <BossDebrisPart>[
+    for (final p in BossDebrisCatalogue.crops(route).parts)
+      if (p.stage == BossDebrisStage.hatch || p.stage == BossDebrisStage.shield)
+        p,
+  ];
+  final seen = <String, int>{};
+  for (final p in rig) {
+    final (stage, key) = BossRigCatalogue.stageOf(p);
+    final g = '${stage.name}/$key';
+    final i = seen[g] = (seen[g] ?? -1) + 1;
+    parts.add(
+      BossDebrisPart(
+        id: 'rig:${p.id}',
+        stage: stage,
+        key: key,
+        rect: (left: p.left, top: p.top, width: p.width, height: p.height),
+        layer: p.id,
+        pivotX: p.pivotX,
+        pivotY: p.pivotY,
+        size: BossRigCatalogue.heftOf(p),
+        stagger: math.min(
+          BossRigCatalogue.maxCascade,
+          i * BossRigCatalogue.cascade,
+        ),
+      ),
+    );
+  }
+  return BossDebrisCatalogue(parts);
+}
+
 /// Turns the model's queued decay events into releases, each part at most
 /// once per fight. Deterministic: the same events give the same releases.
 class BossDebrisPlanner {
@@ -281,7 +361,8 @@ class BossDebrisPlanner {
         for (final stage in BossDebrisStage.values) {
           if (stage == BossDebrisStage.collapse) break;
           for (final r in _take(stage, null, any: true)) {
-            out.add(BossDebrisRelease(r.part, .08 * i++));
+            // A rig hull can leave a hundred pieces: the sweep ends by 2.4 s.
+            out.add(BossDebrisRelease(r.part, math.min(2.4, .08 * i++)));
           }
         }
         return out;
@@ -303,7 +384,7 @@ class BossDebrisPlanner {
       if (p.stage != stage || released.contains(p.id)) continue;
       if (!any && key != null && p.key != key) continue;
       released.add(p.id);
-      out.add(BossDebrisRelease(p, delay));
+      out.add(BossDebrisRelease(p, delay + p.stagger));
     }
     return out;
   }

@@ -2,6 +2,7 @@ import 'package:demon_attack/game/boss_atlas.dart';
 import 'package:demon_attack/game/boss_debris.dart';
 import 'package:demon_attack/game/boss_grammar.dart';
 import 'package:demon_attack/game/boss_readability.dart';
+import 'package:demon_attack/game/boss_rig_parts.dart';
 import 'package:demon_attack/game/model.dart';
 import 'package:demon_attack/main.dart';
 import 'package:demon_attack/widgets/dev_console.dart';
@@ -307,6 +308,70 @@ void main() {
             .length,
       );
       checkOrder(c, fight(4));
+    });
+
+    // --- boss-fight-console 4.4: the rig's breakaway geometry
+    test('rig catalogue: every hull with geometry releases in fight order', () {
+      expect(bossRigParts, isNotEmpty);
+      for (final hull in bossRigParts.keys) {
+        final route = int.parse(hull.substring(7, 8)) - 1; // carrierN-…
+        final c = bossRigCatalogue(route, hull)!;
+        final rig = c.parts.where((p) => p.layer != null).toList();
+        expect(rig.length, bossRigParts[hull]!.length, reason: hull);
+        // No gate or runtime slot is a breakaway piece.
+        expect(
+          rig.where(
+            (p) => p.layer!.startsWith('gate') || p.id.contains('hatchL'),
+          ),
+          isEmpty,
+        );
+        // Geometry in the live hero atlas's units, pivots on the hull.
+        for (final p in rig) {
+          expect(p.rect.width, greaterThan(0), reason: p.id);
+          expect(p.rect.left.abs(), lessThan(600), reason: p.id);
+          expect(p.pivotY, inInclusiveRange(-700, 700), reason: p.id);
+          expect(p.stagger, inInclusiveRange(0, BossRigCatalogue.maxCascade));
+        }
+        checkOrder(c, fight(route));
+      }
+    });
+
+    test('rig stages map onto the model\'s decay events', () {
+      BossRigPart part(String release, String slot, double x) => (
+        id: 't',
+        slot: slot,
+        kind: 'body',
+        release: release,
+        seq: 1,
+        left: x,
+        top: 0,
+        width: 1,
+        height: 1,
+        pivotX: x,
+        pivotY: 0,
+        heft: 'm',
+      );
+      expect(BossRigCatalogue.stageOf(part('armour:1', 'wing', 9)), (
+        BossDebrisStage.armour,
+        'plate:1',
+      ));
+      expect(BossRigCatalogue.stageOf(part('armour:3', 'wing', 9)), (
+        BossDebrisStage.armour,
+        'plate:5',
+      ));
+      expect(BossRigCatalogue.stageOf(part('hatch:2', 'spines', -5)), (
+        BossDebrisStage.hatch,
+        'u2L',
+      ));
+      expect(BossRigCatalogue.stageOf(part('collapse', 'wing', 9)), (
+        BossDebrisStage.module,
+        'wing',
+      ));
+      expect(BossRigCatalogue.stageOf(part('collapse', 'carapace', 0)), (
+        BossDebrisStage.collapse,
+        'carapace',
+      ));
+      expect(bossRigCatalogue(0, 'no-such-hull'), isNull);
     });
 
     test('a new fight resets the plan', () {

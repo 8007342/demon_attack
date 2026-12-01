@@ -21,4 +21,5 @@
 - [x] 4.1 `test/boss_fight_console_test.dart`
 - [x] 4.2 §2 gates
 - [ ] 4.3 Operator playtest on /console (cue colours, debris amount, the return)
-- [ ] 4.4 boss-rig-v2: a layer catalogue replaces the crops
+- [x] 4.4 boss-rig-v2: a layer catalogue replaces the crops: the rig's geometry (`lib/game/boss_rig_parts.dart`, design §3.4); the pixels stay composite crops (operator, 2026-12-01)
+- [ ] 4.5 The rig's layer art replaces the composite crops, once a generative hero passes the gate (boss-rig-v2 4.6/4.7)
