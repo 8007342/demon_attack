@@ -214,3 +214,22 @@ the forge's `insteadOf` rewrites the `.git` URL to the mirror, which never expor
 - Shipping is blocked on licence, not quality: the 9B recipe's VAE origin is unverified (BFL hashes gated) and its
   text encoder is a Qwen3-8B GGUF re-host (bench-2 README). Operator decision needed before any pick is committed
   under `art/sprites/sources/`.
+
+### Ollama judge on memo's 780M bench (Flux-2-Klein-4B, sd.cpp Vulkan, evaluation only)
+
+Raws: `work/boss-bench-memo-sdcpp` 9cac72f1 (`art/bench/memo-sdcpp/`, README and results.jsonl by memo-silverblue).
+Bench-1 option (a) on memo's Radeon 780M (RADV): 120 s wall per warm image (113 s sampling), peak 2.78 GB VRAM +
+6.37 GB GTT; doris' Lemonade did the same job in ~123 s. So this Linux host's iGPU is as fast as doris' for this job;
+what keeps it out of the pipeline is the studio container's missing GPU device (Tillandsias 2511-dcx8 / #1812).
+
+| Candidate | VLM silhouette / style | edge cover L/R (ref 0.22 / 0.12) | key share (ref) | RMSE vs doris, same seed | Verdict |
+|---|---|---|---|---|---|
+| carrier1-thorn s2490001 | 5 / 4 | 0.24 / 0.24 | 0.575 (0.580) | 0.059 | pass |
+| carrier1-thorn s2490002 | 5 / 4 | 0.23 / 0.24 | 0.577 (0.580) | 0.061 | pass |
+| carrier5-thorn s2490001 | 5 / 4 | 0.12 / 0.12 | 0.438 (0.439) | 0.066 | pass |
+| carrier5-thorn s2490002 | 5 / 4 | 0.12 / 0.12 | 0.436 (0.439) | 0.081 | pass |
+
+- Same scores and nearly the same defect phrases as doris' 4B; not byte-identical (same composition, GPU and driver
+  differences), as CLAUDE.md §5 expects. Nothing ships (4B text encoder unresolved).
+- Extraction gotcha: under zsh, `git show "$R:art/…"` applies the `:a` modifier to `$R`; write `"${R}:art/…"`. The
+  judge now exits 5 with a message on an empty or unreadable image.

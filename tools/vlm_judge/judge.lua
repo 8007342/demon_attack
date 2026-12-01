@@ -41,6 +41,11 @@ local ref = files[1]
 -- left/right at 0.22 (carrier5: 0.12) and the painted candidates match it within 0.02; a keyless render is 1.0.
 -- The second -opaque runs with -fuzz 0: under the 30 % fuzz, near-black hull (dark prows) would count as key.
 local function pixel_stats(png)
+  local f = io.open(png, "rb")
+  if not f or f:seek("end") == 0 then
+    io.stderr:write("judge: empty or unreadable image: " .. png .. "\n"); os.exit(5)
+  end
+  f:close()
   local m = tmp .. "/vlm-judge-mask.png"
   assert(os.execute("magick " .. sh_quote(png) ..
     " -fuzz 30% -fill black -opaque '#00FF00' -fuzz 0 -fill white +opaque black -colorspace gray " .. sh_quote(m)))
