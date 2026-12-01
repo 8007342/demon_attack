@@ -234,3 +234,81 @@ Gate (`v2place` → `v2windows` → `v2gate --windows`, hero view, key #00FF00; 
 - Still visible: the restored bay pads read flat (ring gain on its 0.5 floor against the dark prows), as in bench 1.
 - Nothing ships yet: the 9B text-encoder and VAE origins are to be verified (above); the A5000 route
   (Qwen-Image-Edit-2511 + Lightning, Apache-2.0) is the operator's shippable route.
+
+## Ollama judge (2026-12-01)
+
+A reject-only pass between the gate and the review: `tools/vlm_judge/judge.lua REF_clay.png CAND.png…` (one JSONL row per
+candidate, exit 1 if any is rejected). The VLM answers a rubric (`tools/vlm_judge/rubric.txt`, schema `schema.json`):
+silhouette match and style 1-5, extra objects, text, dark prow, defects. ImageMagick measures, relative to the
+reference, the non-key share of a 3 px strip per edge (`edge_bleed` if a candidate exceeds the reference by > 0.05)
+and the key share of the frame (`key_missing` below half the reference's). Reject = extra objects, text, edge bleed,
+missing key, silhouette < 3 or style < 3.
+
+```sh
+D=~/.cache/tillandsias-project/vlm-judge/bench1   # refs from work/boss-bench-1, candidates from work/boss-bench-1-results
+lua tools/vlm_judge/judge.lua --out $D/judge.jsonl $D/carrier1-thorn-clay.png $D/carrier1-thorn-s2490001.png …
+```
+
+- Host: Ollama 0.34.0 at `inference:11434` on memo's host (Radeon 780M, but Ollama drops the iGPU, so this ran on
+  the 16-core CPU: memo-silverblue, Tillandsias 2510-i6mz / #1807). `qwen3-vl:8b` (Apache-2.0), 6 GB.
+- About 80 s per candidate cold (2 397 prompt tokens: 65 s to read the two images, 9 s to answer); as low as 8 s when
+  the reference is cached.
+- Ollama 0.34 returned the structured answer in `.message.thinking` with `think:false`; the script reads either field.
+
+| Candidate | VLM silhouette / style | edge cover L/R (ref) | key share (ref) | Verdict |
+|---|---|---|---|---|
+| carrier1-thorn s2490001 | 5 / 4 | 0.24 / 0.23 (0.22 / 0.22) | 0.575 (0.580) | pass |
+| carrier1-thorn s2490002 | 5 / 4 | 0.22 / 0.24 (0.22 / 0.22) | 0.578 (0.580) | pass |
+| carrier1-thorn clay-only 1024² | 5 / 4 | 1.00 / 1.00 (0.22 / 0.22) | 0.000 (0.580) | **reject** (edge bleed, key missing) |
+| carrier5-thorn s2490001 | 5 / 4 | 0.12 / 0.12 (0.12 / 0.12) | 0.437 (0.439) | pass |
+| carrier5-thorn s2490002 | 5 / 4 | 0.12 / 0.12 (0.12 / 0.12) | 0.433 (0.439) | pass |
+
+- Agrees with `v2gate --windows` on all four option (a) candidates; the pixel checks catch the keyless render.
+- The VLM is lenient: 5/4 everywhere, `prow_too_dark` false although the window restore measured prow ring means
+  11-35 against the rig's 59-92, and the taller mouth of carrier5-thorn s2490001 not named. Use it for gross
+  failures only (a second ship, text, a different craft); darkness and anchors stay with `rigsheet`.
+- The clay reference itself touches the left and right edges (claws, 0.22), so the crop check must stay relative.
+- Mask: the second `-opaque` runs at `-fuzz 0`. A first version kept the 30 % fuzz and counted near-black hull as
+  key (candidate key share 0.86 against 0.58), which is exactly the dark-prow case; fixed before this table.
+
+### Ollama judge on bench 2: Flux-2-Klein-9B, host-side (2026-12-01)
+
+Raws: `work/boss-live-1-cands` 8ed81cb0 (`art/bench/boss-bundle-2/results/`, pushed by doris-windows straight to
+GitHub; fetched read-only through the forge proxy as `https://github.com/8007342/demon_attack`, without `.git`, because
+the forge's `insteadOf` rewrites the `.git` URL to the mirror, which never exports branches created upstream). The
+512² raws were judged, not the x4 upscales (they soften the key edge; the gate's IoU drops to 0.85-0.97 on them).
+
+| Candidate | VLM silhouette / style | edge cover L/R (ref) | key share (ref) | Verdict |
+|---|---|---|---|---|
+| carrier1-thorn 9B s2490001 | 5 / 5 | 0.24 / 0.23 (0.22 / 0.22) | 0.580 (0.580) | pass |
+| carrier1-thorn 9B s2490002 | 5 / 5 | 0.23 / 0.24 (0.22 / 0.22) | 0.580 (0.580) | pass |
+| carrier5-thorn 9B s2490001 | 5 / 4 | 0.12 / 0.12 (0.12 / 0.12) | 0.443 (0.439) | pass; "uneven lighting on the lower hull", "turret details lack sharpness" |
+| carrier5-thorn 9B s2490002 | 5 / 5 | 0.12 / 0.12 (0.12 / 0.12) | 0.454 (0.439) | pass |
+
+- Second opinion on the gate's provisional picks (work/boss-rig-live-1 8995b3c9): **agree**, carrier1-thorn s2490001 and
+  carrier5-thorn s2490002. The judge ties the two carrier1 seeds; by eye s2490001 keeps the Thornwake purple of the
+  carrier5 pick, while s2490002 turns crimson with a glowing violet spine (striking, off-family).
+- Against bench 1 (4B): style 5 instead of 4 on three of four, and the prows are visibly lighter (bays and mouth
+  readable), the issue the window restore had to fight.
+- Shipping is blocked on licence, not quality: the 9B recipe's VAE origin is unverified (BFL hashes gated) and its
+  text encoder is a Qwen3-8B GGUF re-host (bench-2 README). Operator decision needed before any pick is committed
+  under `art/sprites/sources/`.
+
+### Ollama judge on memo's 780M bench (Flux-2-Klein-4B, sd.cpp Vulkan, evaluation only)
+
+Raws: `work/boss-bench-memo-sdcpp` 9cac72f1 (`art/bench/memo-sdcpp/`, README and results.jsonl by memo-silverblue).
+Bench-1 option (a) on memo's Radeon 780M (RADV): 120 s wall per warm image (113 s sampling), peak 2.78 GB VRAM +
+6.37 GB GTT; doris' Lemonade did the same job in ~123 s. So this Linux host's iGPU is as fast as doris' for this job;
+what keeps it out of the pipeline is the studio container's missing GPU device (Tillandsias 2511-dcx8 / #1812).
+
+| Candidate | VLM silhouette / style | edge cover L/R (ref 0.22 / 0.12) | key share (ref) | RMSE vs doris, same seed | Verdict |
+|---|---|---|---|---|---|
+| carrier1-thorn s2490001 | 5 / 4 | 0.24 / 0.24 | 0.575 (0.580) | 0.059 | pass |
+| carrier1-thorn s2490002 | 5 / 4 | 0.23 / 0.24 | 0.577 (0.580) | 0.061 | pass |
+| carrier5-thorn s2490001 | 5 / 4 | 0.12 / 0.12 | 0.438 (0.439) | 0.066 | pass |
+| carrier5-thorn s2490002 | 5 / 4 | 0.12 / 0.12 | 0.436 (0.439) | 0.081 | pass |
+
+- Same scores and nearly the same defect phrases as doris' 4B; not byte-identical (same composition, GPU and driver
+  differences), as CLAUDE.md §5 expects. Nothing ships (4B text encoder unresolved).
+- Extraction gotcha: under zsh, `git show "$R:art/…"` applies the `:a` modifier to `$R`; write `"${R}:art/…"`. The
+  judge now exits 5 with a message on an empty or unreadable image.
