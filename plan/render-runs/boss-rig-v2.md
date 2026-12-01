@@ -155,3 +155,39 @@ RIGSHEET=$B lua tools/rigkit/finish.lua art/families/alien-carriers.json COPY ca
   heads.
 - Licences: Flux-2-Klein-4B output is approved by the operator except its text encoder
   (`plan/licences-round-3.md`, "Operator decisions"); nothing from it ships until that is resolved.
+
+## Ollama judge (2026-12-01)
+
+A reject-only pass between the gate and the review: `tools/vlm_judge/judge.lua REF_clay.png CAND.png…` (one JSONL row per
+candidate, exit 1 if any is rejected). The VLM answers a rubric (`tools/vlm_judge/rubric.txt`, schema `schema.json`):
+silhouette match and style 1-5, extra objects, text, dark prow, defects. ImageMagick measures, relative to the
+reference, the non-key share of a 3 px strip per edge (`edge_bleed` if a candidate exceeds the reference by > 0.05)
+and the key share of the frame (`key_missing` below half the reference's). Reject = extra objects, text, edge bleed,
+missing key, silhouette < 3 or style < 3.
+
+```sh
+D=~/.cache/tillandsias-project/vlm-judge/bench1   # refs from work/boss-bench-1, candidates from work/boss-bench-1-results
+lua tools/vlm_judge/judge.lua --out $D/judge.jsonl $D/carrier1-thorn-clay.png $D/carrier1-thorn-s2490001.png …
+```
+
+- Host: Ollama 0.34.0 at `inference:11434` on memo's host (Radeon 780M, but Ollama drops the iGPU, so this ran on
+  the 16-core CPU: memo-silverblue, Tillandsias 2510-i6mz / #1807). `qwen3-vl:8b` (Apache-2.0), 6 GB.
+- About 80 s per candidate cold (2 397 prompt tokens: 65 s to read the two images, 9 s to answer); as low as 8 s when
+  the reference is cached.
+- Ollama 0.34 returned the structured answer in `.message.thinking` with `think:false`; the script reads either field.
+
+| Candidate | VLM silhouette / style | edge cover L/R (ref) | key share (ref) | Verdict |
+|---|---|---|---|---|
+| carrier1-thorn s2490001 | 5 / 4 | 0.24 / 0.23 (0.22 / 0.22) | 0.575 (0.580) | pass |
+| carrier1-thorn s2490002 | 5 / 4 | 0.22 / 0.24 (0.22 / 0.22) | 0.578 (0.580) | pass |
+| carrier1-thorn clay-only 1024² | 5 / 4 | 1.00 / 1.00 (0.22 / 0.22) | 0.000 (0.580) | **reject** (edge bleed, key missing) |
+| carrier5-thorn s2490001 | 5 / 4 | 0.12 / 0.12 (0.12 / 0.12) | 0.437 (0.439) | pass |
+| carrier5-thorn s2490002 | 5 / 4 | 0.12 / 0.12 (0.12 / 0.12) | 0.433 (0.439) | pass |
+
+- Agrees with `v2gate --windows` on all four option (a) candidates; the pixel checks catch the keyless render.
+- The VLM is lenient: 5/4 everywhere, `prow_too_dark` false although the window restore measured prow ring means
+  11-35 against the rig's 59-92, and the taller mouth of carrier5-thorn s2490001 not named. Use it for gross
+  failures only (a second ship, text, a different craft); darkness and anchors stay with `rigsheet`.
+- The clay reference itself touches the left and right edges (claws, 0.22), so the crop check must stay relative.
+- Mask: the second `-opaque` runs at `-fuzz 0`. A first version kept the 30 % fuzz and counted near-black hull as
+  key (candidate key share 0.86 against 0.58), which is exactly the dark-prow case; fixed before this table.

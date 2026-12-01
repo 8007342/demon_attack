@@ -1,0 +1,12 @@
+{
+  "type": "object",
+  "properties": {
+    "silhouette_match": {"type": "integer", "minimum": 1, "maximum": 5},
+    "style_score": {"type": "integer", "minimum": 1, "maximum": 5},
+    "extra_objects": {"type": "boolean"},
+    "text_or_watermark": {"type": "boolean"},
+    "prow_too_dark": {"type": "boolean"},
+    "defects": {"type": "array", "items": {"type": "string"}, "maxItems": 4}
+  },
+  "required": ["silhouette_match", "style_score", "extra_objects", "text_or_watermark", "prow_too_dark", "defects"]
+}

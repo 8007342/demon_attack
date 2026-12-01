@@ -41,3 +41,8 @@
 - [x] 5.3 Contact sheets `art/contact/boss-rig-v2-carrier1-thorn.png`, `-carrier5-thorn.png`: tilt parallax + exploded layers
 - [x] 5.4 Ledger `plan/render-runs/boss-rig-v2.md`: commands, timings, peak RSS, budget numbers
 - [x] 5.5 Benchmark bundle `art/bench/boss-bundle-1/` on branch `work/boss-bench-1` (`rigsheet v2bench`)
+
+## 6. Ollama VLM judge (work/ollama-judge; design: plan/asset-pipeline/consistency-techniques.md "VLM-as-judge")
+- [x] 6.1 `tools/vlm_judge/judge.lua`: candidate vs the rig's clay reference through a local Ollama VLM (`qwen3-vl:8b`, JSON schema, temperature 0), plus reference-relative pixel checks (edge bleed, missing key); reject-only, `v2gate` stays authoritative
+- [x] 6.2 Calibration on benchmark 1 (ledger "## Ollama judge (2026-12-01)")
+- [ ] 6.3 Judge the live-run candidates (`work/boss-live-1-cands`) and feed `reject` into `finish.lua --review`
