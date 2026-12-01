@@ -1,0 +1,81 @@
+{
+  "schema": "demon-attack.boss-rig-v2-pick/v1",
+  "hull": "carrier5-thorn",
+  "view": "p45_h+000_b+000",
+  "picked": "2026-12-01",
+  "pick_reason": "Violet chitin and ivory spikes, closest to the prompt palette (s2490001 reads grey, and the judge noted uneven lower-hull lighting and soft turrets on it); IoU 0.988; its x4 passes the gate even before the key fix.",
+  "model": {
+    "name": "Flux-2-Klein-9B-GGUF (Q8_0)",
+    "backend": "Lemonade sd-cpp Vulkan (host doris-windows, Radeon 890M iGPU), POST /images/edits",
+    "licence": "FLUX Non-Commercial v2.1; operator accepted for shipped art 2026-12-01 (licence docs: work/licence-9b-confirm)",
+    "components": {
+      "main": {
+        "repo": "unsloth/FLUX.2-klein-9B-GGUF@6db9b2d0",
+        "file": "flux-2-klein-9b-Q8_0.gguf",
+        "sha256": "68957129335ce59ddadcb771f9c375f0ceb587b9c03a104e427fe303d3aab4c6"
+      },
+      "text_encoder": {
+        "repo": "unsloth/Qwen3-8B-GGUF@a6adef130ffb23ddaf1a62fec9dced968c9bc482",
+        "file": "Qwen3-8B-Q8_0.gguf",
+        "sha256": "0cfbf745760f07a76ddeb358dd025a27f2e11d1ca9c9a4169a373d52990fe86e",
+        "note": "GGUF re-host of Qwen/Qwen3-8B (Apache-2.0)"
+      },
+      "vae": {
+        "repo": "Comfy-Org/vae-text-encorder-for-flux-klein-9b@1138ce884c8e977cdacacbe779784fec4426bb3f",
+        "file": "split_files/vae/flux2-vae.safetensors",
+        "sha256": "868fe7b343cc8f3a19dbcfcafbc3d5f888802be3f89bd81b65b3621a066ce8f3",
+        "note": "origin not hash-verified (BFL hashes gated); covered by the operator decision"
+      }
+    }
+  },
+  "request": {
+    "endpoint": "/images/edits",
+    "size": "512x512",
+    "n": 1,
+    "steps": 8,
+    "cfg_scale": 1,
+    "seed": 2490002,
+    "negative_prompt_sent": false,
+    "wall_s": 373.5,
+    "prompt": "Repaint this grey clay model as a finished, highly detailed painted game sprite of a colossal alien bio-organic carrier warship seen from above and in front, in the style of a high-resolution sci-fi capital ship concept painting. Materials: dark violet-black chitin carapace in overlapping organic scales and long armour strakes, satin and weathered like old horn, never glossy, with dusky violet highlights on the edges, ivory bone spines, ribs and thorns, dark wine-red membranes stretched between ribs, glowing violet psionic crystal growths where the clay is violet, small hot ember-orange glowing organic gun ports where the clay is orange. The weapons are grown bone thorns and glowing pores, not machinery. Only the three black rectangles are openings: deep black empty hangar mouths; everything around them is solid armoured chitin. Organic, alien, ancient and menacing, enormous scale with dense fine detail, no metal panels, no windows. Keep the outline, every shape, the pose and the viewing angle exactly. Solid flat green background (#00FF00), no checkerboard, no shadow. The armour is jagged and thorny, bristling with racks of bone thorn blades and long armour strakes.",
+    "references": {
+      "bundle": "work/boss-bench-1 5bd7fa2b art/bench/boss-bundle-1/carrier5-thorn/",
+      "bundle_json_sha256": "a6f6e62cac5e333c0948528d59450f955ca632381a696dc7b768f7a42188c78b",
+      "image[]": [
+        {
+          "pass": "clay",
+          "sha256": "07ca778d83fc8f6fdf9e0f49d8e57231186af6dd9acf588d8c0638b32c224c86"
+        },
+        {
+          "pass": "depth",
+          "sha256": "0f604b77275a5c5d8b7641e83334bde84dd9c20e0df992daf6e11c30145b57e2"
+        },
+        {
+          "pass": "lineart",
+          "sha256": "1fd49fb43dd3ab6739dfc8d940ef1d14d31ac2b29e8fa7d2e7aed03055470c85"
+        }
+      ]
+    }
+  },
+  "upscale": {
+    "model": "RealESRGAN-x4plus",
+    "endpoint": "/images/upscale",
+    "input": "raw",
+    "png_sha256": "d9dcd356b1d59f36bf994e9ae46123d20d4a607b89769153fe0b84f89aa7cd0f",
+    "stored_as": "lossless WebP, pixel-identical to the PNG (magick compare AE 0)",
+    "webp_sha256": "df59a2203c6fd11129b5d5891ebe5da8ff735400179d74c0f893b0f3f8428501"
+  },
+  "files": {
+    "raw": "9b-s2490002.png",
+    "raw_sha256": "1e03d62c0765fbcd0bcada30689cd6575ad084be345a03bff2b642dacd08b80d",
+    "x4": "9b-s2490002-x4.webp"
+  },
+  "source": "work/boss-live-1-cands 8ed81cb0 art/bench/boss-bundle-2/results/ (results.jsonl)",
+  "commands": [
+    "cd tools/rigsheet && go build -o ~/.cache/tillandsias-project/bin/rigsheet . && cd ../..",
+    "lua tools/rigkit/v2.lua art/families/alien-carriers.json carrier5-thorn --steps render,lineart --backend rig-only",
+    "~/.cache/tillandsias-project/bin/rigsheet v2keyup art/sprites/sources/boss-rig-v2/carrier5-thorn/9b-s2490002.png art/sprites/sources/boss-rig-v2/carrier5-thorn/9b-s2490002-x4.webp X4KEY.png \"#00FF00\" 8",
+    "forge-guard run --need-mb 2500 -- lua tools/rigkit/finish.lua art/families/alien-carriers.json ~/.cache/tillandsias-project/boss-rig-v2 carrier5-thorn --backend comfy-gpu --seed 2490002 --collect X4KEY.png",
+    "lua tools/rigkit/v2.lua art/families/alien-carriers.json carrier5-thorn --steps manifest,budget --backend lemonade"
+  ]
+}
