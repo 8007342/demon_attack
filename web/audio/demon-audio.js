@@ -298,6 +298,7 @@
   window.demonAudio = Object.freeze({ unlock, intensity, accent, fleetIntact, mute, pause, resume, sfx, setLevel, powerLayer, song, duck, unduck, setScoreBank, setScoreProduction, get muted() { return muted; },
     get scoreBank() { return !!score?.bankOn; },
     get scoreProduction() { return score?.production ?? null; },
+    get scoreProductionTrace() { return score?.productionTrace ?? []; },
     get time() { return context?.currentTime ?? -1; },
     get scorePosition() { return score?.position ?? null; },
     get scoreLoading() { return score?.loading ?? Promise.resolve(); },

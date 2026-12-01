@@ -22,3 +22,20 @@ bool audioScoreBank() => false;
 bool audioSetScoreBank(bool on) => false;
 ({bool on, int loaded, int sprites, int decodedBytes, int sampled})?
 audioScoreBankState() => null;
+
+/// studio-production: no production chain off the web.
+ScoreProduction? audioScoreProduction() => null;
+ScoreProduction? audioSetScoreProduction({int? rung, List<String>? off}) =>
+    null;
+
+/// The sampled score's production chain as the player reports it.
+typedef ScoreProduction = ({
+  bool available,
+  int rung,
+  String name,
+  int? wanted,
+  int? defaultRung,
+  List<String> off,
+  double outputDb,
+  double trimDb,
+});

@@ -12,6 +12,11 @@
 // --- sample-bank: VOICES switches the score between its synth voices and the
 // CC0 sample bank on this device (stored; off by default until the operator
 // approves the bank, adaptive-soundtrack design §12.9.7).
+//
+// --- studio-production: PRODUCTION picks the sampled score's production rung
+// (0 raw .. 5 album; the bank's default when none is stored) and switches its
+// five stage groups (GTR, KIT, ROOM, GLUE, TILT) on this device. A debug and
+// override row: the default is set from measurements, not by ear.
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -250,6 +255,33 @@ class _ScoreListeningPanelState extends State<ScoreListeningPanel> {
     return 'SAMPLED · ${b.loaded}/${b.sprites} SPRITES · $mb MB · ${b.sampled} NOTES';
   }
 
+  ScoreProduction? _prod = audioScoreProduction();
+
+  static const _groups = ['gtr', 'kit', 'room', 'glue', 'tilt'];
+
+  String _prodText() {
+    final p = _prod;
+    if (p == null || !p.available) {
+      return _bank ? 'LOADING' : 'SAMPLED VOICES ONLY';
+    }
+    final level = p.outputDb >= 0
+        ? '+${p.outputDb.toStringAsFixed(1)}'
+        : p.outputDb.toStringAsFixed(1);
+    final trim = p.trimDb >= 0
+        ? '+${p.trimDb.toStringAsFixed(1)}'
+        : p.trimDb.toStringAsFixed(1);
+    return 'RUNG ${p.rung} ${p.name.toUpperCase()} · LEVEL $level dB · TRIM $trim dB';
+  }
+
+  void _setProduction({int? rung, List<String>? off}) {
+    audioUnlock();
+    final now = audioSetScoreProduction(
+      rung: rung ?? _prod?.wanted ?? _prod?.defaultRung,
+      off: off ?? _prod?.off,
+    );
+    setState(() => _prod = now ?? audioScoreProduction());
+  }
+
   void _setBank(bool on) {
     audioUnlock();
     final now = audioSetScoreBank(on);
@@ -258,6 +290,23 @@ class _ScoreListeningPanelState extends State<ScoreListeningPanel> {
       _bankNow = _bankText();
     });
   }
+
+  Widget _toggle(String key, String label, bool on, VoidCallback? onPressed) =>
+      OutlinedButton(
+        key: ValueKey(key),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: on ? mint : const Color(0xFFD7E5EF),
+          side: BorderSide(color: on ? mint : const Color(0xFF33485A)),
+          minimumSize: const Size(0, 40),
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          shape: const RoundedRectangleBorder(),
+        ),
+        onPressed: onPressed,
+        child: Text(
+          label,
+          style: const TextStyle(fontSize: 10, letterSpacing: 1.5),
+        ),
+      );
 
   @override
   void dispose() {
@@ -282,10 +331,16 @@ class _ScoreListeningPanelState extends State<ScoreListeningPanel> {
       final p = audioScorePosition();
       final text = p == null ? 'silence' : '${p.song} · ${p.section}';
       final bank = _bankText();
-      if (mounted && (text != _now || bank != _bankNow)) {
+      final prod = audioScoreProduction();
+      if (mounted &&
+          (text != _now ||
+              bank != _bankNow ||
+              prod?.rung != _prod?.rung ||
+              prod?.trimDb != _prod?.trimDb)) {
         setState(() {
           _now = text;
           _bankNow = bank;
+          _prod = prod;
         });
       }
     });
@@ -415,6 +470,36 @@ class _ScoreListeningPanelState extends State<ScoreListeningPanel> {
                       label,
                       style: const TextStyle(fontSize: 10, letterSpacing: 1.5),
                     ),
+                  ),
+              ],
+            ),
+          ),
+          heading('PRODUCTION · ${_prodText()}'),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (var r = 0; r <= 5; r++)
+                  _toggle(
+                    'score-prod-$r',
+                    '$r',
+                    (_prod?.wanted ?? _prod?.defaultRung) == r,
+                    _bank ? () => _setProduction(rung: r) : null,
+                  ),
+                for (final g in _groups)
+                  _toggle(
+                    'score-prod-$g',
+                    g.toUpperCase(),
+                    !(_prod?.off.contains(g) ?? false),
+                    _bank
+                        ? () {
+                            final off = [...?_prod?.off];
+                            off.contains(g) ? off.remove(g) : off.add(g);
+                            _setProduction(off: off);
+                          }
+                        : null,
                   ),
               ],
             ),

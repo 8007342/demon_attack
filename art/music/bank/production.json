@@ -13,9 +13,9 @@
  "rungs": [
   { "name": "raw" },
   { "name": "balanced", "outputDb": 0.67 },
-  { "name": "band", "outputDb": 0.61 },
-  { "name": "room", "outputDb": 0.56 },
-  { "name": "live-room", "outputDb": 2.5 },
+  { "name": "band", "outputDb": 0.85 },
+  { "name": "room", "outputDb": 0.8 },
+  { "name": "live-room", "outputDb": 2.63 },
   { "name": "album", "outputDb": 4.39, "set": {
    "tilt.highpass": 40, "tilt.lowShelf": [100, -2.5], "tilt.highShelf": [6000, 3],
    "kit.levelDb": 10, "kitComp.blendDb": -5, "kitComp.bus": { "inputDb": -12, "threshold": -22, "ratio": 6, "attack": 0.002, "release": 0.1, "knee": 0 },
@@ -44,7 +44,7 @@
   "kitComp": { "from": 4, "comp": { "inputDb": -12, "threshold": -20, "ratio": 10, "attack": 0.003, "release": 0.15, "knee": 0 }, "blendDb": -8 },
   "glue": { "from": 4, "comp": { "inputDb": -12, "threshold": -8, "ratio": 2, "attack": 0.03, "release": 0.2, "knee": 0 } }
  },
- "phone": { "set": { "amp.comp": null, "room.convolver": false, "kit.eqMax": 2 }, "outputDb": [0, 0.67, 0.61, 0.56, 2.5, 4.39] },
+ "phone": { "set": { "amp.comp": null, "room.convolver": false, "kit.eqMax": 2 }, "outputDb": [0, 0.67, 0.85, 0.8, 2.63, 4.39] },
  "variants": {
   "k": { "kitDb": 1.5 },
   "r": {},

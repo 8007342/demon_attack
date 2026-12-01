@@ -9,7 +9,8 @@
 //   node tools/mix_meter/production.mjs check [--rung N] [--json FILE]
 //     The gate: the targets' cases at the rung (default: production.json's `default`) against rung 0, every figure
 //     against art/music/bank/production-targets.json (the range and the direction), on the desktop tier, then the
-//     phone tier's own rows. Exit 1 when a gated figure is out of range.
+//     phone tier's own rows. Exit 1 when a gated figure is out of range. Below the default rung, only the targets
+//     marked `everyRung` (loudness, limiter, low end, fold-down) are checked.
 //   node tools/mix_meter/production.mjs calibrate [--rung N]
 //     The rung's output level that holds the loudness of the targets' cases at rung 0's (the mean difference, dB).
 //
@@ -168,7 +169,8 @@ if (mode === 'check') {
     if (!cache.has(id)) cache.set(id, (await measureCase(key, { rung: r, solo, seconds, phone })).figures);
     return cache.get(id);
   };
-  for (const t of targets.targets) {
+  // Below the default rung (a debug or override rung) only the safety figures (`everyRung`) are gated.
+  for (const t of targets.targets.filter(x => rung === production.default || x.everyRung)) {
     const tiers = t.tier === 'phone' ? [true] : t.tier === 'both' ? [false, true] : [false];
     for (const phone of tiers) for (const key of t.aggregate === 'max' ? ['max'] : t.cases || targets.cases) {
       const solo = t.solo || 'all';
@@ -184,6 +186,7 @@ if (mode === 'check') {
         if (t.relative === 'rung0-desktop') value -= (await get(key, 0, solo, false))[t.figure];
       }
       if (t.minus) value -= (await get(key, rung, t.minus.solo, phone))[t.minus.figure];
+      if (value === null || value === undefined || Number.isNaN(value)) { console.log(`n/a  ${t.id.padEnd(22)} ${key.padEnd(10)} (no such stage at rung ${rung})`); continue; }
       const [lo, hi] = t.ranges?.[key] || t.range;
       const ok = value >= lo - 1e-9 && value <= hi + 1e-9;
       let dirOk = true;

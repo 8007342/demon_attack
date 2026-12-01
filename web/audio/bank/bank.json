@@ -196,7 +196,7 @@
    "tilt": ["tilt","carve"]
   },
   "phone": {
-   "outputDb": [0,0.67,0.61,0.56,2.5,4.39],
+   "outputDb": [0,0.67,0.85,0.8,2.63,4.39],
    "set": {
     "amp.comp": null,
     "kit.eqMax": 2,
@@ -213,15 +213,15 @@
    },
    {
     "name": "band",
-    "outputDb": 0.61
+    "outputDb": 0.85
    },
    {
     "name": "room",
-    "outputDb": 0.56
+    "outputDb": 0.8
    },
    {
     "name": "live-room",
-    "outputDb": 2.5
+    "outputDb": 2.63
    },
    {
     "name": "album",

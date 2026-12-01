@@ -873,6 +873,7 @@
         zones.push(z);
       }
       bankState.sampled++;
+      if (pr) { prodTrace.push({ role, pitch, at, zones: zones.map(z => z.id) }); if (prodTrace.length > 512) prodTrace.shift(); }
       const v = vel / 127, frame = voiceFrame(pr?.input ? twin(dest, pr.input) : dest.sampled || dest, at);
       // Palm-muted guitar (velocity <= 92) keeps the synth's darker pre-amp colour; the staccato zones damp it.
       const input = (role === 'guitarL' || role === 'guitarR') && vel <= 92 ? perNoteFilter(frame, 'lowpass', 1800, .9) : frame.env;
@@ -926,6 +927,7 @@
     // builds the new one and crossfades the score's output over 50 ms; the old one keeps its sounding voices and is
     // disconnected 8 s later. Sampled voices reach it through per-track twin gains (masked with their track).
     let prodWant = prodChoice(), prod = null, direct = null, echoSet = false;
+    const prodTrace = [];   // the last 512 produced sampled notes { role, pitch, at, zones } (tests and the meter)
     const retired = [];
     const prodData = () => bank?.spec?.production || null;
     function prodRung() {
@@ -1501,7 +1503,8 @@
     return {
       attach, tick, move, accent, power, nextBar, loading, parseScore, setBank, setProduction,
       get production() { return productionState(); },
-      get productionGraph() { return prod; },   // studio-production: the meter's taps (tools/mix_meter/production.mjs)
+      get productionGraph() { return prod; },
+      get productionTrace() { return prodTrace.slice(); },   // studio-production: the meter's taps (tools/mix_meter/production.mjs)
       get toneGraph() { return toneGraph; },   // bass-tone: the meter's taps (tools/mix_meter/bass_tone.mjs)
       get bankOn() { return bankOn; },
       // Resolves once the bank's sprites for this device have loaded (or immediately when there is no bank or it is off).
