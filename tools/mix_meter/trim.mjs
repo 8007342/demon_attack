@@ -15,6 +15,10 @@
 // sampled score's loudest case lands on the synth's, and the radio balance holds in both modes. Bank trims may be
 // negative (the sampled score is louder) and are capped at ±MAX_TRIM. demon-score.js uses `bank.trims` while the
 // bank is switched on, else `trims`.
+// --- studio-production: `bank` is measured at production rung 0 (the bank as it was), and the bank's default rung
+// (bank.json `production.default`, when above 0) a third time into `bank.rungs[<rung>]`, anchored the same way; the
+// player uses a rung's block while that rung plays, else `bank`'s. A rung's own output level (production.json
+// `outputDb`) already holds the loudest case; its block narrows the sections around it.
 // The renderer is deterministic (fixed noise seeds), so a rerun on the same score reproduces the file; --check
 // compares instead of writing. Takes several minutes (twice that with a bank): run it under forge-guard.
 import { readFile, writeFile, stat } from 'node:fs/promises';
@@ -38,10 +42,10 @@ for (const [song, spec] of Object.entries(map.songs)) {
   }
 }
 
-async function measure(bank) {
+async function measure(bank, rung = 0) {
   const measured = {};
   for (const c of cases) {
-    const p = await page({ music: 'full', speech: 'full' }, { trims: false, bank });
+    const p = await page({ music: 'full', speech: 'full' }, { trims: false, bank, production: bank ? { rung } : null });
     p.audio.song({ song: c.song, section: c.section, at: -1, quantum: 'bar', enter: 'start', tier: c.tier, reason: 'trim' });
     const out = await p.render(c.seconds + .6);
     const start = p.audio.state.score.moves[0]?.at ?? .25;
@@ -49,7 +53,7 @@ async function measure(bank) {
     // Stored as if the music level were 0 dB (the limiter rests at Full), so the file changes only with the score.
     const level = 20 * Math.log10(p.audio.state.musicLevel);
     measured[c.key] = +(loudness([out.L.subarray(from, to), out.R.subarray(from, to)]).integrated - level).toFixed(2);
-    process.stderr.write(`${bank ? 'bank ' : ''}${c.key.padEnd(20)} ${measured[c.key]} LUFS\n`);
+    process.stderr.write(`${bank ? `bank@${rung} ` : ''}${c.key.padEnd(20)} ${measured[c.key]} LUFS\n`);
   }
   return measured;
 }
@@ -78,13 +82,20 @@ if (hasBank) {
   const bankMeasured = await measure(true);
   const b = narrow(bankMeasured, synth.rule.top);
   file.bank = { rule: b.rule, measuredLufs: bankMeasured, trims: b.trims };
+  const rung = JSON.parse(await readFile(web('audio/bank/bank.json'), 'utf8')).production?.default ?? 0;
+  if (rung > 0) {
+    const rungMeasured = await measure(true, rung);
+    const r = narrow(rungMeasured, synth.rule.top);
+    file.bank.rungs = { [rung]: { rule: r.rule, measuredLufs: rungMeasured, trims: r.trims } };
+  }
 }
 const json = JSON.stringify(file, null, 1) + '\n';
 if (check) {
   const committed = await readFile(target, 'utf8').catch(() => '');
   if (committed !== json) {
     const old = committed ? JSON.parse(committed) : { measuredLufs: {}, trims: {} };
-    for (const [label, now, before] of [['', file, old], ['bank ', file.bank, old.bank]]) {
+    for (const [label, now, before] of [['', file, old], ['bank ', file.bank, old.bank],
+      ...Object.keys(file.bank?.rungs || {}).map(r => [`bank@${r} `, file.bank.rungs[r], old.bank?.rungs?.[r]])]) {
       if (!now) continue;
       for (const key of Object.keys(now.measuredLufs)) if (before?.measuredLufs?.[key] !== now.measuredLufs[key] || before?.trims?.[key] !== now.trims[key]) console.error(`${label}${key}: ${before?.measuredLufs?.[key]} -> ${now.measuredLufs[key]} LUFS, trim ${before?.trims?.[key]} -> ${now.trims[key]}`);
     }

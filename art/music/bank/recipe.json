@@ -4,6 +4,7 @@
   "manifest": "plan/sample-bank-pins.manifest.tsv",
   "keys": "art/music/bank/sfz-keys.json",
   "out": "web/audio/bank",
+  "production": "art/music/bank/production.json",
   "rate": 48000,
   "kbps": { "1": 64, "2": 96 },
   "gapSeconds": 0.05,

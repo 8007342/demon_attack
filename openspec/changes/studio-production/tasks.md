@@ -1,52 +1,50 @@
 ## 0. Baseline and references (no player change)
 
 - [x] 0.1 Research and baseline: `plan/studio-production-research.md` (routing, measurements at `game` 820ea9e4, the ranked gaps, the steering method); `tools/mix_meter/production_meter.lua`
-- [ ] 0.2 Operator: confirm or replace the reference records (research §4.1, §8.1-§8.3). If allowed, measure them on the host with the meter (numbers only; no reference audio in the repo) and replace the proposed target ranges (research §5.3) in `art/music/bank/production-targets.json`
-- [ ] 0.3 `tools/mix_meter`: the `production` command (design §6): renders cases at a rung, full mix and solo roles; adds low-band correlation and mono fold-down loss; probes the guitar drive's input level over a note (confirms or refutes research §2.3's sustain reading)
-- [ ] 0.4 Browser capture on the host (an OfflineAudioContext, as bass-tone did): the cost of a short and a long convolver, of four compressors, and of the whole rung-4 graph, desktop and phone tier; set the phone budget in design §5
-- [ ] 0.5 Render ledger `plan/render-runs/studio-production.md`: the baseline table, then one entry per round
+- [x] 0.2 Targets (operator, 2026-12-01: no reference measurements, no Demucs): `art/music/bank/production-targets.json` from the research's ranges and the reference numbers relayed by doris-windows, each target sourced or marked UNSOURCED (`plan/provenance-audit.md` Part SP)
+- [x] 0.3 `tools/mix_meter/production.mjs` (design §6): `measure`, `calibrate`, `check`; low-band correlation and mono fold-down loss; the guitar drive-input probe (refutes research §2.3's sustain reading: ledger §2)
+- [ ] 0.4 Browser capture on the host of the album chain's CPU share, desktop and phone tier (folded into the operator's phone check, task 6.1; the offline renderer cannot time a browser)
+- [x] 0.5 Render ledger `plan/render-runs/studio-production.md`: the baseline table and the album preset's figures
 
 ## 1. Rung 1, balanced (levels and carving)
 
-- [ ] 1.1 `art/music/bank/production.json` (schema in design §2) and its packing by `tools/bank/bank_build.lua` into `bank.json` `production`; the player reads a rung; rung 0 builds no node
-- [ ] 1.2 The output stage: 30 Hz high-pass, low and high shelves (off at rung 0)
-- [ ] 1.3 Carving: the pads' and organ's high-pass, per-role EQ slots as data; cymbal and hat levels up
-- [ ] 1.4 The lead's echo time follows the section's tempo (a dotted eighth), sampled score only
-- [ ] 1.5 Tests: the synth and rung 0 render byte for byte as before; `mix-trim.json` regenerated for the rung
+- [x] 1.1 `art/music/bank/production.json` (design §2) and its packing by `tools/bank/bank_build.lua --pack-production` into `bank.json` `production`; the player reads a rung; rung 0 builds no node
+- [x] 1.2 The output stage: high-pass, low and high shelves (`tilt`)
+- [x] 1.3 Carving: the sampled pads' and clean guitar's high-pass (`carve`); hat and cymbal levels in the kit (2.3)
+- [x] 1.4 The lead's echo follows the section's tempo (0.75 beat) while the chain plays
+- [x] 1.5 Tests: the synth and rung 0 render byte for byte as before (`test-worker/studio-production.test.mjs`); `mix-trim.json` regenerated with the default rung's block
 
 ## 2. Rung 2, band (performance and tone)
 
-- [ ] 2.1 Guitar double: the right side takes the next-nearest root zone and the opposite round robin; seeded per-note timing and velocity offsets per side; pans from data
-- [ ] 2.2 Guitar amp: a compressor before the first drive (knee 0), the cabinet low-pass and the guitar level from data
-- [ ] 2.3 Drum sub-buses by MIDI key (kick, snare, toms, hats, cymbals): pan and up to three biquads each
-- [ ] 2.4 Timing humanisation per role at schedule time (seeded; the score files unchanged); bass follows the kick
-- [ ] 2.5 Bank: more round robins and velocity layers for kick and snare within the byte and decode budgets (recipe, rebuild, `plan/render-runs/sample-bank.md`); phone tier unchanged
-- [ ] 2.6 Tests: left and right guitars never share a zone at one pitch; offsets are deterministic for a seed and bounded; transitions land on the same lines
+- [x] 2.1 Guitar double: the right side takes the next-nearest root (≤ 3 semitones) or the other round robin; seeded per-note timing and level offsets per side; pans from data
+- [x] 2.2 Guitar amp twin for sampled guitars: high-pass, cabinet, level from data; the pre-drive compressor is data and off (the probe and Bogren: design §10)
+- [x] 2.3 Drum sub-buses by MIDI key (kick, snare, toms, hats, cymbals): a panner per distinct pan and up to three biquads per piece
+- [x] 2.4 Timing humanisation per part at schedule time (seeded; the score files unchanged); the bass follows the kick
+- [ ] 2.5 More kick and snare round robins (deferred: every pinned take is already in the bank; new takes need new pins admitted first, design §10)
+- [x] 2.6 Tests: unison guitar notes play different zones and start at most 15 ms apart; renders are deterministic
 
 ## 3. Rung 3, room
 
-- [ ] 3.1 The generated room impulse response (short, with early reflections) and its sends per role; desktop only
-- [ ] 3.2 The hall: pre-delay and a band-limited return; phone tier folds early reflections into its one convolver
-- [ ] 3.3 Tests: the returns' loudness within the meter's bounds; no stage adds a click or a dropout (`audio.detect_glitches` on the renders)
+- [x] 3.1 The generated room impulse response (0.45 s, six early reflections) and its sends (kit, guitars, bass); desktop only
+- [x] 3.2 The hall: 22 ms pre-delay and a 250 Hz-7 kHz return; the phone tier's room sends feed the hall
+- [x] 3.3 The returns' level set by the meter; clicks and dropouts checked on the album renders (ledger §6)
 
 ## 4. Rung 4, live room (dynamics), and rung 5, album
 
-- [ ] 4.1 Parallel kit compressor: send, compressor, blend; the dry kit delayed by the compressor's look-ahead and the drums scheduled that much early
-- [ ] 4.2 Band glue: one compressor on the score's output before the section trim; 1-3 dB of reduction on the loudest sections
-- [ ] 4.3 Rung 5: the same graph with more drive, compression and kit room
-- [ ] 4.4 Tests: the parallel sum is in phase (no comb against the dry kit); the master limiter still never reduces; the direction gate (design §6) passes for every rung
+- [x] 4.1 Parallel kit compressor: send, compressor, blend; the dry kit delayed by the look-ahead and the drums scheduled that much early
+- [x] 4.2 Band glue: one compressor on the score's output before the section trim, with an input pad and make-up compensation
+- [x] 4.3 Rung 5: a drum-bus compressor in series, a 3:1 glue with a 10 ms attack, more kit room, a brighter tilt; per-song variants
+- [x] 4.4 Tests: the parallel sum is in phase; the master limiter never reduces; the gate passes at the default rung, and the safety rows at every rung
 
-## 5. Steering
+## 5. Steering (targets and gates; debug overrides)
 
-- [ ] 5.1 `?prod=<0-5>` and the stored choice; `demonAudio` bridge; `audio_web.dart`
-- [ ] 5.2 Console music panel: the PRODUCTION row (rung, five stage switches, the rung's loudness offset)
-- [ ] 5.3 The A/B page generator (`tools/mix_meter`): four sections, the rungs level-matched, blind letters with a key, then the per-stage switches for the winning rung
-- [ ] 5.4 Round 1 with the operator: the page, their words (research §5.5), the knob moves and the before and after figures in the ledger
-- [ ] 5.5 Further rounds until the operator approves a default rung; record it in `production.json`
+- [x] 5.1 `?prod=<0-5>` and the stored choice; `demonAudio.setScoreProduction`; `audio_web.dart`
+- [x] 5.2 Console music panel: the PRODUCTION row (rung, five group switches, the rung's output level and the trim)
+- [x] 5.3 The default rung is 5 (album), set from the targets and accepted by `production.mjs check`
 
 ## 6. Close
 
-- [ ] 6.1 Phone check on a real phone at the default rung (operator): no dropouts through a carrier core
-- [ ] 6.2 Regenerate `web/audio/bank/` and `mix-trim.json`; test gates (CLAUDE.md §2); `openspec validate studio-production --strict`
-- [ ] 6.3 Credits and licences unchanged unless a third-party impulse response was admitted (then pin, admit and credit it first)
+- [ ] 6.1 The operator's single validation after the live release: a real phone at the default rung, a carrier core with no dropouts (and the browser CPU share of task 0.4)
+- [x] 6.2 `bank.json` packed and `mix-trim.json` regenerated; test gates (CLAUDE.md §2); `openspec validate studio-production --strict`
+- [x] 6.3 Credits and licences unchanged: no third-party impulse response or sample was added
 - [ ] 6.4 Archive after `adaptive-soundtrack`, `demon-choir` and `mix-balance`

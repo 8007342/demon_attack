@@ -1,171 +1,183 @@
 # Design: studio-production
 
-Research, measurements and sources: `plan/studio-production-research.md` (R below). Line numbers are
-`web/audio/demon-score.js` at `game` 820ea9e4.
+Research, measurements and sources: `plan/studio-production-research.md` (R below). The run ledger, with every
+figure before and after: `plan/render-runs/studio-production.md` (L below). Line references are to
+`web/audio/demon-score.js` as changed here.
 
 ## 1. Goals and limits
 
-- The sampled score sounds like a band recorded in a room: two guitarists, a kit with width and punch, a shared
-  space, a mix that moves together (R§3).
-- The operator steers by ear with a ladder, an A/B page and plain words (R§5); every step is measured.
-- **Unchanged**: the synth score; the bank at rung 0; the levels against the radio (`mix-balance`); the score files
-  and their gates; the voice cap; the bank's byte and decode budgets.
-- **Native nodes only** (gain, biquad, wave shaper, compressor, convolver, stereo panner, delay): the offline
-  renderer models exactly these, so every stage can be metered and gated (R§6). No AudioWorklet.
-- No third-party audio: impulse responses are generated (R§7.2).
+- The sampled score sounds like a band on a modern power-metal record: tight double-tracked guitars, a punchy
+  produced kit, a big but controlled space, a glued bus, the density of a mastered album (R§3).
+- **Steering is targets and meter gates** (operator, 2026-12-01). There are no listening or A/B rounds. A known
+  starting preset is set from the research's directions and the reference numbers relayed on 2026-12-01 (§4), and
+  `node tools/mix_meter/production.mjs check` gates it against `art/music/bank/production-targets.json`, each target
+  sourced or marked UNSOURCED. `?prod=<0-5>` and the console's PRODUCTION row stay, as debug and override only.
+- **The inspiration** (operator, 2026-12-01): DragonForce first; Sabaton (choir and keyboard wall), Sonata Arctica
+  (fast keys and guitar unisons), Within Temptation (orchestra and choir blended with the band in a big hall) and
+  Disturbed (tight drop-tuned rhythm guitars, punchy kick and snare). The default is rung 5, "album", on desktops; the
+  phone tier plays a lighter chain.
+- **"Album" means the album's character, not its level.** Density, glue and a crest near a mastered record's; the
+  score's loudness against the radio stays `mix-balance`'s at every rung, and the master limiter never acts.
+- **Unchanged**: the synth score; the bank at rung 0 (byte for byte); the score files and their gates; the voice cap;
+  the bank's sprites.
+- **Native nodes only** (gain, biquad, wave shaper, compressor, convolver, stereo panner, delay): the offline renderer
+  models exactly these, so every stage is metered and gated (R§6). No AudioWorklet.
+- No third-party audio: the room is generated, the hall is the engine's own (R§7.2). OpenAIR (per-entry CC BY 4.0) is
+  the fallback only if a generated space fails the gates; none did.
 
 ## 2. Data: `art/music/bank/production.json`
 
-The chain is data, as the bass's `tone` is. `tools/bank/bank_build.lua` validates it and packs it into `bank.json`
-as `production`; the player never hard-codes a frequency. Sketch (values are starting points, tuned in the rounds):
+The chain is data. `lua tools/bank/bank_build.lua --pack-production` validates it and writes it into the existing
+`bank.json` as `production` without touching a sprite; a full bank build packs it too (the recipe's `production`).
 
-```json
-{
-  "schema": "demon-attack.bank-production/v1",
-  "default": 4,
-  "rungs": ["raw", "balanced", "band", "room", "live-room", "album"],
-  "seed": 1982,
-  "stages": {
-    "tilt":   { "from": 1, "highpass": 30, "lowShelf": [120, 0], "highShelf": [6000, 2] },
-    "carve":  { "from": 1, "roles": { "organ": [["highpass", 180, -3.01]], "drums.cymbals": { "gainDb": 5 } } },
-    "echo":   { "from": 1, "beats": 0.75 },
-    "double": { "from": 2, "pan": 0.9, "spreadMs": [0, 12], "velocity": 5, "otherRoot": true },
-    "amp":    { "from": 2, "comp": { "threshold": -24, "ratio": 6, "attack": 0.003, "release": 0.1, "knee": 0 },
-                "cabLowpass": 7000, "levelDb": 4 },
-    "kit":    { "from": 2, "pieces": { "kick": { "keys": [35, 36], "pan": 0, "eq": [["highpass", 35, -3.01], ["peaking", 4000, 1.2, 4]] },
-                                       "hats": { "keys": [42, 44, 46], "pan": 0.35, "eq": [["highshelf", 8000, 3]] } } },
-    "human":  { "from": 2, "ms": { "kick": 3, "snare": 3, "hats": 6, "cymbals": 6, "bass": 3 } },
-    "room":   { "from": 3, "seconds": 0.4, "early": 6, "wet": 0.25, "sends": { "drums": 0.3, "guitarL": 0.12, "guitarR": 0.12 } },
-    "hall":   { "from": 3, "predelay": 0.02, "return": [["highpass", 250, -3.01], ["lowpass", 7000, -3.01]] },
-    "kitComp":{ "from": 4, "comp": { "threshold": -30, "ratio": 8, "attack": 0.01, "release": 0.12, "knee": 0 }, "blendDb": -8 },
-    "glue":   { "from": 4, "comp": { "threshold": -18, "ratio": 2, "attack": 0.03, "release": 0.2, "knee": 0 } }
-  },
-  "album": { "amp.drive": 1.3, "kitComp.blendDb": -4, "glue.comp.ratio": 3, "room.sends.drums": 0.45 },
-  "phone": { "room": false, "amp.comp": false, "double.otherRoot": true }
-}
-```
+- `rungs[r]`: `name`, `outputDb` (the rung's output level, calibrated by `production.mjs calibrate` so the loudest
+  case holds rung 0's loudness) and `set` (overrides by path, applied from that rung up). `default` is 5.
+- `stages`: each with `from`, the first rung it is active at. `groups`: the console's five switches (gtr: double,
+  amp; kit: kit, kitComp; room: room, hall; glue; tilt: tilt, carve). `human` and `echo` follow the rung only.
+- `phone.set` overrides on the phone tier; `phone.outputDb` its own output level per rung.
+- `variants`: per-song offsets in dB on four gains of the live chain (`hallDb`, `roomDb`, `kitDb` on the parallel
+  blend, `padDb` on the sampled pads), ramped at each section move. Bridges take the song they leave; the carrier tours
+  are `c`.
+- `seed`: humanisation is `hash01(seed, song:section, part, beat)`, so a loop repeats identically.
 
-`from` is the first rung a stage is active at. `album` and `phone` are overrides by path. The five steering switches
-(§7) each turn off a group: guitar double (`double`, `amp`), kit bus (`kit`, `kitComp`), room (`room`, `hall`), glue
-(`glue`), tilt (`tilt`, `carve`).
+`productionSpec(spec, rung, { phone, off })` (exported on `demonScore`) resolves it; every number is clamped where a
+node is built.
 
 ## 3. The graph
 
-Today (R§1): role buses → `out` → the worldized filters → the music bus. The production graph inserts stages at
-four places and replaces none of the synth's nodes:
+The role buses now sum into `mix` (a unity gain; the rung-0 render is byte-identical, a test). At rung 0, or with the
+bank off, `mix` feeds `out` (the section trim) and nothing else is built.
 
 ```
-sampled drum note ── piece bus (kick | snare | toms | hats | cymbals): EQ, pan ──┬─ delay 6 ms ───────────┐
-                                                                                └─ kitComp ─ blend ──────┤→ drums bus
-sampled guitar note ── side input ── comp ── [existing drive, cabinet] ── pan ── level ──────────────────→ out
-role buses ── room send ── room convolver ── wet ──→ out          role buses ── hall send ── predelay ── hall ── return EQ ──→ out
-out' = out ── glue comp ── tilt (30 Hz high-pass, shelves) ── section trim ── worldized ── music bus
+sampled drum note ─ twin ─ key panner ─ piece bus (level, EQ ≤ 3) ─ kit sum ─[album: drum-bus comp]─┬─ delay 6 ms ───┐
+                                                                                                   └─ comp ─ blend ─┴─ kit out ─ level ─→ mix
+sampled guitar note ─ twin ─ high-pass ─ [comp] ─ drive in (mono) ─ tanh ─ tanh ─ cabinet ─ pan ±0.9 ─ level ─→ mix
+sampled pad / clean note ─ twin ─ carve EQ ─→ the existing pad / clean bus
+kit out, guitars, bass ─ room sends ─ generated room (desktop) ─ wet ─→ mix      phone: room sends ─→ the hall
+hall wet ─┬─ plain return ─────────────────────────→ mix    (crossfaded)
+          └─ pre-delay 22 ms ─ HP 250 ─ LP 7 k ─ hall level ─→ mix
+mix ─┬─ direct ────────────────────────────────────────────────→ out (trim) ─ worldized ─ music bus
+     └─ [glue: pad, comp, inverse pad and make-up] ─ [tilt: HP, low shelf, high shelf] ─ rung level ─ fade ─→ out
 ```
 
-- **Twin buses for sampled voices.** The bank already gives the sampled bass its own input beside the synth's
-  (`sampledBus`, 491; `sampledInput`, 382-388). The same seam carries the sampled guitars and drums into their
-  production inputs, so a synth voice (a track the bank does not cover, a zone not decoded yet) keeps its bus.
-- **Guitar amp.** The compressor sits before the existing first shaper of each side (457-465). The synth's guitar
-  chain is not edited: the sampled side gets a twin chain built from the same function with the data's values.
-- **Glue before the trim.** The section trim (361-367) is a gain on `out`. The glue compressor goes before it, so a
-  trim never changes how hard the compressor works and a section's character does not depend on its trim.
-- **Latency.** Each `DynamicsCompressorNode` delays by 6 ms (R§6). The guitar compressor is in series (the guitars
-  play 6 ms late); the kit's is parallel (the dry kit is delayed 6 ms); the glue is in series on everything. To
-  keep the band together, the scheduler offsets note start times per role by the role's path latency, measured as
-  bass-tone measures the shaper's (`shaperLatency`, 204-221). Roles without a compressor are the reference.
-- **Room.** Generated like `reverb()` (413-425): seeded noise with an exponential decay, plus a few discrete early
-  reflections in the first 60 ms, different per channel. `normalize` stays on; the return is trimmed by the meter.
+- **Twins.** A sampled voice reaches its production input through a per-track twin gain, created on first use and
+  masked with its track (`applyMask`). Synth voices and stingers keep their buses. The routing is decided per note at
+  schedule time, so a rung change applies from the next scheduled note.
+- **Instances and switching.** One chain per configuration (rung, tier, groups off). A change builds the new one and
+  crossfades the master, the hall return and the bass room send over 50 ms; the old chain keeps its sounding voices and
+  is disconnected 8 s later (on the scheduler's tick).
+- **Compressors** sit between a pad (`inputDb`: the buses run about +10 dBFS at `mix`, and a threshold cannot pass
+  0 dBFS) and the inverse of the pad and of Chromium's automatic make-up gain, so each stage is unity for quiet signals.
+- **Latency.** Each compressor delays by its 6 ms look-ahead. The parallel kit delays its dry path by the same 6 ms;
+  drum notes are scheduled 6 ms early per compressor in their series path (12 ms at album, with the drum bus). The glue
+  delays everything alike. A click through the kit's two paths is one peak (a test).
+- **Mono guitars.** The drive input of each side is an explicit one-channel gain, so its panner pans rather than
+  balances (a compressor outputs stereo: without the fold a side came out 6 dB louder, and the phone tier, which has
+  no guitar compressor, would have been 6 dB quieter).
+- **Room.** Seeded stereo noise decaying -60 dB over 0.45 s, faded in over 8 ms, plus six early reflections in the
+  first 60 ms, different per channel. The convolver normalises the IR, so the wet gain (3) is set by the meter.
 
-## 4. The sampler
+## 4. The album preset (rung 5)
 
-- **Double** (`zoneFor`, 753-768; `sampleVoice`, 770-813). For `guitarR` the instrument lookup prefers the
-  next-nearest root zone to the one `guitarL` takes for that pitch, and the opposite round robin where there are
-  two. The pitch-shift bound stays the recipe's `stretch`; where no second root is in range, the right side keeps
-  the nearest root and relies on timing, velocity and detune.
-- **Timing and velocity** are applied where a note is scheduled (`scheduleNotes`, 897-923): a hash of the seed, the
-  section, the track and the note index gives the offset, so a loop repeats identically, a re-entry is
-  deterministic, and the tests can predict every start. Offsets are never negative beyond the look-ahead, and never
-  move a note across a bar line that a transition lands on.
-- **Drum pieces**: the destination of a sampled drum note is chosen by its MIDI key from `kit.pieces`; a key no
-  piece lists goes to the kit's main input.
-- **Echo**: `delayTime` follows the entered section's tempo (0.75 beat) on the sampled lead only.
-- **More takes** (task 2.5): recipe-only; the builder and the bank format already carry layers and round robins.
+Starting numbers from the research's directions and the references relayed on 2026-12-01 (snippets, cited in
+`production-targets.json` and `plan/provenance-audit.md` Part SP rows sp-album-preset, sp-reverb-numbers,
+sp-dr-scores); the values below are the ones the gate passed (L§3).
+
+| Stage | Setting | Starting point |
+|---|---|---|
+| `tilt` | high-pass 40 Hz; low shelf 100 Hz −2.5 dB; high shelf 6 kHz +3 dB | sub control and the missing top octave (R§2.3) |
+| `carve` | pads high-pass 180 Hz; clean guitar 150 Hz | R§3.5 (150-250 Hz) |
+| `echo` | the lead's echo at 0.75 beat of the section's tempo | R§1 |
+| `double` | the right side plays the next-nearest root (≤ 3 semitones) or the other round robin; left 0-4 ms, right 3-12 ms late; ±0.6 dB; pans ±0.9 | doubles wide but not hard (SOS via NTM) |
+| `amp` | high-pass 150 Hz; drive 5.5 / 6.2 and 2.2 (the synth's); cut 5 dB at 400 Hz; presence +4 dB at 2.4 / 2.9 kHz; low-pass 7.5 kHz; level +0.5 dB; **no compressor** | HPF 80-150, LPF 8-12 k, boxiness at 400 Hz (NTM); "the more distortion, the less compression" (Bogren) and the probe of L§2 |
+| `kit` | per piece: kick HP 40, −2 dB at 60, +4 dB shelf at 5 k; snare +1.5 dB at 200, +3 dB shelf at 5 k; toms +2 dB at 4 k; hats and cymbals +3 dB, HP 300, air shelf; pans: kick, snare 0, hats −0.5, toms −0.3…+0.35, cymbals −0.45…+0.55; kit +10 dB at album | kick click 4-12 k, snare body 150-250 and highs 4-8 k (NTM) |
+| `kitComp` | parallel: pad −12, threshold −20, 10:1, 3 ms, 150 ms, blended −5 dB (−8 at rung 4); album drum bus in series: pad −12, threshold −22, 6:1, 2 ms, 100 ms | Reverb.com 10:1, 2-4 ms, 150 ms; SSL-style drum bus (Bogren) |
+| `human` | kick and bass ±3 ms (the bass follows the kick), snare ±3, toms ±4, hats and cymbals ±5; drums ±0.5 dB and ±6 cents | R§3.6 |
+| `room` | generated 0.45 s, 6 early reflections; sends: kit 0.8, guitars 0.2, bass 0.08; wet 3 | Disturbed's compressed room on the snare (AudioTechnology, snippet) |
+| `hall` | the engine's 1.7 s hall with a 22 ms pre-delay, return 250 Hz-7 kHz | concert hall about 20 ms and 2 s (snippet); Black Symphony's time-aligned ambience (SOS) |
+| `glue` | pad −12, threshold −8, 3:1, 10 ms attack, 300 ms release (2:1, 30 ms, 200 ms at rung 4) | Andrew Wade 4:1, 10 ms, 300 ms; SSL 2:1, 30 ms, 2-4 dB (NTM) |
+| output | +4.39 dB (holds the loudest case at rung 0's loudness) | `production.mjs calibrate` |
+
+Per-song variants (data only, `variants`): Krybor (`k`, battle-punk, Disturbed's punch) kit +1.5 dB; Ringfall (`r`,
+melodic power metal, DragonForce and Sonata Arctica) the preset itself; Ember Moon (`e`, galloping battle metal,
+Sabaton's choir and keyboard wall) pads +1, hall +1; The Hollow (`h`, doom) hall +2, room +1; the carrier (`c`,
+symphonic and blackened: Within Temptation and Sabaton) pads +1.5, hall +3; the overture, credits, coda and defeat
+(symphonic) hall +2 (+1.5), pads +1. `[UNSOURCED: plan/provenance-audit.md#sp-inspirations]`
 
 ## 5. Tiers and cost
 
-Costs from `plan/bass-tone-research.md` §4 (Chrome, percent of one desktop core); the convolver's and the whole
-graph's are measured in task 0.4 and this table is then corrected.
-
-| Stage | Desktop | Phone |
+| Stage | Desktop (album) | Phone (album) |
 |---|---|---|
-| tilt, carve, echo | about 10 biquads | the same |
+| tilt, carve, echo | 3 biquads master, 1 per carved bus | the same |
 | double, human | no nodes | the same |
-| amp | 2 compressors (about 0.26 %) | none until 0.4 shows room; the level and cabinet changes stay |
-| kit | 5 piece buses: about 12 biquads, 5 panners | the same, 2 biquads per piece |
-| room | 1 short convolver | none: early reflections folded into the hall |
-| hall | 1 delay, 2 biquads | the same |
-| kitComp | 1 compressor, 1 delay (about 0.15 %) | the same |
-| glue | 1 compressor (about 0.13 %) | the same |
-| **Added, estimate** | about 1 % plus the convolver | about 0.5 %, no convolver |
+| amp | per side: 6 biquads, 2 shapers (as the synth's guitar bus), 1 panner | the same |
+| kit | 5 piece buses, at most 3 biquads each (13), 13 panners | at most 2 biquads per piece |
+| kitComp | 2 compressors (bus and parallel), 1 delay | the same |
+| room | 1 short convolver | none: the sends go to the hall |
+| hall | 1 delay, 2 biquads on the return | the same |
+| glue | 1 compressor | the same |
 
-The phone budget is "at most the bass chain's cost again" (R§6) until measured. A rung the phone cannot afford
-degrades by the `phone` overrides, never by dropping notes.
+Measured node count of the album chain: L§5 (a browser capture of its CPU share is the operator's phone check, task
+6.1; the offline renderer cannot time a browser). Compressor count is three on both tiers (a test).
 
 ## 6. Meter and gate
 
-`node tools/mix_meter/production.mjs` (JavaScript because it loads the shipped players, like the rest of
-`tools/mix_meter`; `production_meter.lua` stays as the standalone file meter):
+`node tools/mix_meter/production.mjs` (JavaScript because it loads the shipped players; `production_meter.lua` stays
+the standalone file meter):
 
-- `measure --rung N --cases … [--solo ROLE]`: renders through `page.mjs` and prints loudness (`loudness.mjs`), peak −
-  LUFS, crest, left/right correlation, side/mid, correlation below 120 Hz, mono fold-down loss (the loudness of
-  (L+R)/2 against the stereo render), and the six band shares.
-- `check`: for the band cases (`k:B@3`, `h:A@3`, `c1:core@4`) at the default rung against rung 0: wider, brighter,
-  less sub, lower peak − LUFS (the direction gate); low-band correlation 0.9 or more; fold-down loss 3 dB or less;
-  loudness within 0.5 LU; limiter reduction 0 dB. Then each figure against `art/music/bank/production-targets.json`
-  when task 0.2 has filled it. Until then the target ranges are R§5.3's proposal and only warn.
-- `clips --rungs … --lufs L`: the A/B page's clips, level-matched, as `bass_tone.mjs clips` does.
-- Runs for minutes: under `forge-guard run --`, like the other meters.
+- `measure --rung N [--cases …] [--solo all,ROLE+ROLE,…] [--phone 1] [--off …] [--set 'path=json;…']`: renders
+  through `page.mjs` with the bank on and prints loudness, peak, peak − LUFS, crest (400 ms median), left/right
+  correlation, side/mid, correlation below 120 Hz, mono fold-down loss, six band shares, and the limiter's, the glue's
+  and the parallel kit's deepest reduction; for solo guitars, the drive input's range over a note.
+- `calibrate --rung N [--phone 1]`: the rung's `outputDb` that holds rung 0's loudness.
+- `check [--rung N]`: every row of `production-targets.json` on the cases `k:B@3`, `h:A@3`, `c1:core@4`, by range and,
+  where a row says so, by direction against rung 0. At the default rung all rows are checked; below it, only the safety
+  rows (`everyRung`: loudness, limiter, low-band mono, fold-down). Exit 1 when a gated row fails. Rows marked
+  `gate: false` warn.
+- The section trims: `tools/mix_meter/trim.mjs` measures the bank at rung 0 (`bank`, unchanged) and at the default
+  rung (`bank.rungs["5"]`); the player uses a rung's block while that rung plays.
 
-The synth and rung-0 identity is a `test-worker` test, as bass-tone's is.
+## 7. Steering surface (debug and override)
 
-## 7. Steering surface
-
-- `demonScore` gains `setProduction({ rung, stages })` and reports both in `state`; `demonAudio` bridges it;
-  `?prod=<0-5>` and a stored key (`demonAttack.scoreProduction`) follow the bank switch's pattern (61-69, 1113-1120).
-- The console's music panel (`lib/widgets/score_listening_panel.dart`) adds a PRODUCTION row under VOICES: the rung
-  and five switches (GTR, KIT, ROOM, GLUE, TILT), disabled while the bank is off. It shows the rung's trim offset.
-- Switching rebuilds the production graph once and crossfades over 50 ms; voices already sounding finish on the old
-  graph.
-- The A/B protocol and the vocabulary are R§5.4-§5.5; each round is one entry in
-  `plan/render-runs/studio-production.md`.
+- `demonScore.setProduction({ rung, off })` and `state.production`; `demonAudio.setScoreProduction`,
+  `scoreProduction`; `?prod=<0-5>` for one load; the stored choice `demonAttack.scoreProduction` (JSON `{ rung, off }`).
+- The console's music panel shows PRODUCTION under VOICES: the rung (0-5), the five group switches, the rung's output
+  level and the section's trim. It is enabled while the bank is on.
+- A change to the default is a data change gated by `check`, recorded in L.
 
 ## 8. Phases
 
-One rung per phase, each shippable behind the switch (the bank itself is still off by default), each ending with a
-listening round: 0 baseline and references; 1 balanced; 2 band; 3 room; 4 live room and album; 5 steering surface
-(the `?prod` switch lands with phase 1, the panel and page generator before the first round); 6 close.
-Phase 2 is the largest audible step (R§3 rows 1-3) and can be heard before any compressor exists.
+0 baseline and meter; 1-4 the rungs and stages; 5 the steering surface and the default; 6 close: the bank and trims
+regenerated, the test gates, then the operator's one validation on a real phone after the live release (task 6.1).
 
 ## 9. Risks
 
 | Risk | Mitigation |
 |---|---|
-| The operator liked the kit clean (bass-tone round) | every kit stage is parallel or switchable; the round asks before it is default |
-| The right guitar's further root sounds pitch-shifted | the shift bound stays the recipe's `stretch`; the solo-guitar A/B is in round 1; fallback is timing and velocity only |
-| Timing offsets blur 190 BPM tremolo and blast beats | offsets are per role and bounded; "sloppy" is in the vocabulary; per-section scale in the data |
-| Compressor latency drifts between browsers | measured at start, as the shaper's is; the parallel sum is a test |
-| The offline compressor is not Chromium's (no knee, no adaptive release) | knee 0 everywhere; a browser capture per rung (task 0.4) |
-| Phone CPU | the phone overrides; a real-phone check before the default changes (task 6.1) |
-| Targets without read sources | the gate checks direction against rung 0 until references are measured (task 0.2) |
-| Trims drift per rung | `mix-trim.json` carries a block per rung, as it does for `bank` |
+| No ear in the loop | every stage is a measured figure with a target; the operator's phone check after release is the one listening validation; `?prod` and the switches let them refuse a stage without a release |
+| The right guitar's further root sounds pitch-shifted | the shift is at most 3 semitones; elsewhere the other round robin |
+| Timing offsets blur 190 BPM tremolo and blasts | bounded per part (≤ 5 ms drums, ≤ 12 ms guitars), seeded, never before a section's first line |
+| Compressor latency differs between browsers | 6 ms in Chromium and the renderer; the dry kit and the drum schedule use the same constant |
+| The offline compressor is not Chromium's (peak detector, no knee) | knee 0 everywhere; glue depth only warns; the phone check |
+| Phone CPU | no room convolver and no guitar compressor; at most 2 biquads per kit piece; the phone check |
+| Trims drift per rung | the default rung has its own trims; other rungs use rung 0's plus their calibrated output level |
 
 ## 10. Decisions
 
-- **A different recording, not a delayed copy, for the double**: a phone's one speaker sums the sides; two
-  recordings add, a delayed copy combs (R§3.1).
-- **Biquad cabinet kept**: no admissible cabinet impulse response exists, and a convolver per chain costs most
-  (R§7.2, R§6).
-- **Parallel, not series, kit compression**: keeps the transients the operator approved.
-- **Rungs, not free knobs, as the operator's control**: one audible idea per step; the knobs are for the agent.
-- **Humanisation in the player, not in the score**: the MIDI files, their hashes and gates stay as they are, and the
-  synth score stays exactly on the grid.
+- **Targets and gates, not rounds** (operator, 2026-12-01).
+- **A different recording, not a delayed copy, for the double**: a phone sums the sides; two recordings add, a
+  delayed copy combs (R§3.1). Fold-down loss at album: 0.3-0.5 dB (L).
+- **No guitar compressor** (was task 2.2): the probe (L§2) shows the drive input varies only 5 dB over a note and the
+  guitar crest stays 11-13 dB with or without it, so research §2.3's sustain reading is refuted; Bogren's guidance
+  agrees. The code keeps `amp.comp` as data.
+- **Biquad cabinet kept**: no admissible cabinet impulse response exists (R§7.2).
+- **Parallel kit plus an album drum bus**: the parallel blend keeps the transients; the series bus rounds the peaks
+  the glue alone could not (peak − LUFS 14-16 dB before it, 11-13 after).
+- **The phone is held against the desktop's rung 0**: its own rung 0 is 0.7-1.8 LU hotter (its drum sprites are the
+  top velocity layer), and the trims are the desktop's.
+- **Humanisation in the player**: the MIDI files, their hashes and gates stay as they are.
+- **No new samples** (task 2.5 deferred): the pin manifest (`plan/sample-bank-pins.manifest.tsv`) holds exactly six
+  kick and six snare files (two layers × three round robins each), and the bank already plays all twelve. More takes
+  means pinning new files of Big Rusty Drums, which needs the Tillandsias register's admission first
+  (`bank_build.lua --fetch`); the approval of 2026-12-01 covers the pinned sources only. Until then the drums vary by
+  seeded level (±0.5 dB), timing and pitch (±6 cents) per hit (L§4).

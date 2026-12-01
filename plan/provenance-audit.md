@@ -416,8 +416,12 @@ test or sheet named once the change is implemented.
 press and reference site tried with `curl` (soundonsound.com, nailthemix.com, wikipedia.org, izotope.com,
 audiokinetic.com, itu.int, tech.ebu.ch, aes.org, openair.hosted.york.ac.uk, freesound.org, library.oapen.org,
 kerrang.com, loudersound.com, mcdermottlab.mit.edu and others). Nothing was routed around the proxy. The claims set the
-direction of each change only; the amounts come from the repo's own measurements and the operator's listening
-rounds. The snippets seen are cited, as unread, beside each claim in the research doc.
+direction of each change only; the amounts come from the repo's own measurements. (Operator, 2026-12-01: no listening
+rounds; the preset is gated by `tools/mix_meter/production.mjs check` against `art/music/bank/production-targets.json`.)
+The snippets seen are cited, as unread, beside each claim in the research doc and the targets file. Numbers relayed
+from a host search by the doris-windows session on 2026-12-01 are cited as
+`unread: snippet only (host search via doris-windows, 2026-12-01)`; the one page that session read in full is the
+Sound On Sound Black Symphony article (below).
 
 | Id | Claim | Why unsourced |
 |---|---|---|
@@ -430,4 +434,8 @@ rounds. The snippets seen are cited, as unread, beside each claim in the researc
 | <a id="sp-machine-gun"></a>sp-machine-gun | Identical samples at even spacing are heard as a drum machine; round robins and timing variation remove it | the researcher's knowledge; no page read or seen |
 | <a id="sp-signatures"></a>sp-signatures | The production signatures of research §4.2 (the 1980s band-in-a-room sound, the modern tight sound, doom, symphonic and blackened) and the choice of reference records in §4.1 | kerrang.com, ultimatemetal.com, nailthemix.com and wikipedia.org reset; snippets on Birch, Bogren and Sneap only; the records are the researcher's proposal for the operator to confirm |
 | <a id="sp-targets"></a>sp-targets | The target ranges of research §5.3 (crest, correlation, band shares, role balance) | the researcher's judgement from the measured gaps; to be replaced by measurements of the confirmed references (task 0.2) |
-| <a id="sp-openair"></a>sp-openair | OpenAIR's impulse responses carry per-item Creative Commons licences | openair.hosted.york.ac.uk reset; not read |
+| <a id="sp-openair"></a>sp-openair | OpenAIR's impulse responses carry per-item Creative Commons licences | openair.hosted.york.ac.uk reset; not read. doris-windows reports per-entry CC BY 4.0 and no CC0 (snippet, 2026-12-01); none is used: the room and hall are generated |
+| <a id="sp-album-preset"></a>sp-album-preset | The album preset's starting numbers: rhythm guitar HPF 80-150 Hz and LPF 8-12 kHz, boxiness near 400 Hz; kick click 4-12 kHz; snare body 150-250 Hz and highs 4-8 kHz; parallel drum compression 8:1 to ∞:1 with fast attack (Reverb.com: 2-4 ms, 150 ms release, 10:1) and 10-20 dB of reduction; bus glue 2:1, 30 ms attack, 2-4 dB (SSL) or 4:1, 10 ms, 300 ms (Andrew Wade); little compression on high-gain rhythm guitars and SSL-style drum bus compression (Bogren) | Nail The Mix (guitar-mixing-faqs, eq-cheat-sheet, parallel-compression, andrew-wade-master-bus-compression, jens-bogren), Sound On Sound and Reverb.com: snippets only via doris-windows' host search. They set the starting point; `production.json`'s values are the ones the gate passed |
+| <a id="sp-dr-scores"></a>sp-dr-scores | Modern power-metal CD masters sit around DR4-6 (Sabaton, Primo Victoria Re-Armed DR4, The Art of War DR6) | dr.loudness-war.info, snippet only via doris-windows. Used only as the dense end of the crest range (8-13 dB); the score's loudness stays mix-balance's |
+| <a id="sp-reverb-numbers"></a>sp-reverb-numbers | Concert-hall pre-delay about 20 ms and decay about 2 s; generic halls 25-45 ms and 1.4-2.0 s | Lynda.com and nailthemix.com/reverb-meaning, snippets only via doris-windows. The hall keeps its 1.7 s; its pre-delay is 22 ms. Within Temptation's Black Symphony (Sound On Sound, "Within Temptation: Producing Black Symphony", https://www.soundonsound.com/people/within-temptation-producing-black-symphony, read via the doris-windows host, 2026-12-01; not fetched by this forge) used time-aligned ambient microphones and a master with "long attack times, low ratios" |
+| <a id="sp-inspirations"></a>sp-inspirations | The per-song variants' mapping of the inspiration bands (operator, 2026-12-01: DragonForce, Sabaton, Sonata Arctica, Within Temptation, Disturbed) onto the score's songs, and what each band's sound implies (Disturbed's punchy kick and snare for Krybor; Sabaton's choir and keyboard wall for Ember Moon and the carrier; Within Temptation's orchestra and choir in a big hall for the carrier, the overture and the coda) | the researcher's judgement from the style guide's genres per sector; band credits and chains came as snippets via doris-windows; no band's settings were read |

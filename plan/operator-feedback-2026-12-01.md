@@ -15,6 +15,7 @@ and postprocessing. We need a Studio Producer agent ... to investigate the postp
 make the high res assets sound properly like a real rock band playing live music ... How do we steer this studio
 post-processing of our assets for their mixing?"
 
+- Operator decisions (same day): DragonForce plus Sabaton, Sonata Arctica, Within Temptation and Disturbed as inspiration; rung 5 "album" as the default, lighter on phones; no A/B tuning rounds (known presets gated by measurement); downloads approved. Implemented: `studio-production` (album default, 58/58 meter figures pass). Credits: one "Inspired by" card per band with its sources (`credits-inspirations`).
 - Research: a Studio Producer research agent (Fable) on `work/studio-production-research`: diagnosis per role
   against `web/audio/demon-score.js`, reference production signatures from `plan/soundtrack-research.md`, a steering
   protocol (A/B vocabulary, measurable targets through `tools/mix_meter`), and an OpenSpec change

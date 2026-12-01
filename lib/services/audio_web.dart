@@ -112,6 +112,81 @@ audioScoreBankState() {
   }
 }
 
+// --- studio-production: the sampled score's production rung (0 raw .. 5
+// album) and the five stage switches; `?prod=N` decides for one page load.
+@JS('demonAudio.scoreProduction')
+external JSObject? get _scoreProduction;
+@JS('demonAudio.setScoreProduction')
+external JSObject? _setScoreProduction(JSAny? choice);
+
+/// The sampled score's production chain as the player reports it.
+typedef ScoreProduction = ({
+  bool available,
+  int rung,
+  String name,
+  int? wanted,
+  int? defaultRung,
+  List<String> off,
+  double outputDb,
+  double trimDb,
+});
+
+double _double(JSObject o, String key) {
+  final v = o.getProperty<JSAny?>(key.toJS);
+  return v.isA<JSNumber>() ? (v as JSNumber).toDartDouble : 0;
+}
+
+int? _intOrNull(JSObject o, String key) {
+  final v = o.getProperty<JSAny?>(key.toJS);
+  return v.isA<JSNumber>() ? (v as JSNumber).toDartDouble.round() : null;
+}
+
+ScoreProduction? _production(JSObject? p) {
+  if (p == null) return null;
+  final name = p.getProperty<JSAny?>('name'.toJS);
+  final available = p.getProperty<JSAny?>('available'.toJS);
+  final off = p.getProperty<JSAny?>('off'.toJS);
+  return (
+    available: available.isA<JSBoolean>() && (available as JSBoolean).toDart,
+    rung: _int(p, 'rung'),
+    name: name.isA<JSString>() ? (name as JSString).toDart : '',
+    wanted: _intOrNull(p, 'wanted'),
+    defaultRung: _intOrNull(p, 'default'),
+    off: off.isA<JSArray>()
+        ? [
+            for (final g in (off as JSArray).toDart)
+              if (g.isA<JSString>()) (g as JSString).toDart,
+          ]
+        : const <String>[],
+    outputDb: _double(p, 'outputDb'),
+    trimDb: _double(p, 'trimDb'),
+  );
+}
+
+/// The production chain now, or null when the page has no score.
+ScoreProduction? audioScoreProduction() {
+  try {
+    return _production(_scoreProduction);
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Sets the rung (null: the bank's default) and the stage groups switched off
+/// (gtr, kit, room, glue, tilt); stored on this device, applied from the next
+/// scheduled note.
+ScoreProduction? audioSetScoreProduction({int? rung, List<String>? off}) {
+  try {
+    return _production(
+      _setScoreProduction(
+        {'rung': rung, 'off': off ?? const <String>[]}.jsify(),
+      ),
+    );
+  } catch (_) {
+    return null;
+  }
+}
+
 // --- adaptive-soundtrack: the score player (web/audio/demon-score.js, driven
 // by SongDirector). Every call is safe when the page has no audio engine.
 @JS('demonAudio.song')
