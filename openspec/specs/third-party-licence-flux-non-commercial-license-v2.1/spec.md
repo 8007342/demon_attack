@@ -26,12 +26,18 @@ render ledger.
 
 ### Requirement: Disclose AI-generated art
 
-The game SHALL disclose that the boss carrier art was generated with AI, per §2.e(ii), on its credits page.
+While a build contains FLUX-made art, the game SHALL disclose on its credits page that the boss carrier art was
+generated with AI, per §2.e(ii). A build without FLUX art SHALL carry no FLUX rows (operator, 2026-12-01: the rows are
+dropped while the 9B art is on hold).
 
-#### Scenario: The credits page is shown
-- **WHEN** a player opens the credits
+#### Scenario: A build with FLUX art
+- **WHEN** a build contains FLUX-made art and a player opens the credits
 - **THEN** a row reads "The boss carrier art was generated with AI (FLUX.2 [klein] 9B, Black Forest Labs) and then
   reviewed and post-processed for this game.", with the licence name "FLUX Non-Commercial License v2.1"
+
+#### Scenario: A build without FLUX art
+- **WHEN** no FLUX-made art is in the build (the 9B picks sit only in `art/sprites/sources/` and `art/contact/`)
+- **THEN** the credits show no FLUX.2 [klein] 9B, FLUX.2 VAE or Qwen3 row
 
 ### Requirement: FLUX art stays provisional and never reaches production
 
