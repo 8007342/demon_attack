@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:demon_attack/comms/comms_bank.dart';
@@ -269,7 +270,7 @@ void main() {
     ('landscape-740x360', const Size(740, 360)),
     ('narrow-700x900', const Size(700, 900)),
   ]) {
-    testWidgets('compact $name: the call dock never covers the HUD', (
+    testWidgets('compact $name: the call dock sits over the HUD band', (
       tester,
     ) async {
       final rig = await _launch(tester, size);
@@ -338,11 +339,24 @@ void main() {
         arena.width,
         arena.height * .3,
       );
-      for (final r in [...rects, tester.getRect(stack)]) {
-        for (final (key, h) in hud) {
-          expect(r.overlaps(h), isFalse, reason: '$key $h vs comms $r');
-        }
-        expect(r.top, greaterThanOrEqualTo(arena.top), reason: 'below HUD');
+      // portrait-comms-top: the toasts are temporary, so they start at the
+      // very top of the cabinet, over the score and lives, and reach into
+      // the arena (where the sentinels dive) only by what the HUD band
+      // cannot hold.
+      final band = tester.getRect(find.byKey(const ValueKey('hud-band')));
+      final dock = tester.getRect(stack);
+      expect(dock.top, lessThanOrEqualTo(band.top + 4), reason: 'at the top');
+      expect(
+        dock.top,
+        lessThan(hud.map((h) => h.$2.top).reduce(math.min)),
+        reason: 'over the score and lives',
+      );
+      for (final r in [...rects, dock]) {
+        expect(
+          r.bottom - arena.top,
+          lessThanOrEqualTo(CommsHudStack.maxHeight + 2 - band.height + 4),
+          reason: 'into the arena only by the HUD band shortfall: $r',
+        );
         expect(r.overlaps(ship), isFalse, reason: 'player ship region');
       }
       await _snap(tester, 'compact-$name');
@@ -358,6 +372,12 @@ void main() {
           ),
         );
         await _snap(tester, 'phone-demon-zoom');
+      }
+      // The toasts never take taps: the HUD's pause button under them works.
+      if (find.byKey(const ValueKey('comms-hud-stack')).evaluate().isNotEmpty) {
+        await tester.tap(find.byTooltip('Pause game'));
+        await tester.pump();
+        expect(find.text('SIGNAL PAUSED'), findsOneWidget);
       }
     });
   }
@@ -584,7 +604,8 @@ void main() {
   }
 
   // cinematic-flow: a transition's radio line plays on the comms dock (no
-  // full-size card over the pursuit); the dock keeps it clear of the HUD.
+  // full-size card over the pursuit). portrait-comms-top: the dock sits
+  // over the HUD band, off the arena's top.
   testWidgets('phone: the travel transmission plays on the dock', (
     tester,
   ) async {
@@ -615,7 +636,7 @@ void main() {
     final card = find.byKey(ValueKey('comms-strip-$id'));
     expect(card, findsOneWidget);
     final hud = tester.getRect(find.byKey(const ValueKey('hud-score')));
-    expect(tester.getRect(card).overlaps(hud), isFalse);
+    expect(tester.getRect(card).top, lessThan(hud.bottom));
     await _snap(tester, 'phone-transmission');
   });
 
