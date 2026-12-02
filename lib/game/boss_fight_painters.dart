@@ -309,13 +309,15 @@ class BossDebrisLayer {
           tex[o + 1] = f.tex[o + 1];
         }
         // Charred: darker and a little warm; the glow is ember light.
-        final dark = 1 - .78 * b.char;
+        // Scorched from the break (the layers under the armour are only
+        // the rig's shading), then charred as it burns.
+        final dark = (1 - .32 - .6 * b.char).clamp(.08, 1.0);
         final a = (b.alpha * 255).round().clamp(0, 255);
         final rgb =
             ((255 * dark).round() << 16) |
             ((232 * dark).round() << 8) |
             (220 * dark).round();
-        final g = calm ? 0 : (b.glow * b.alpha * 230).round().clamp(0, 255);
+        final g = calm ? 0 : (b.glow * b.alpha * 255).round().clamp(0, 255);
         for (var v = 0; v < 6; v++) {
           base[k * 6 + v] = (a << 24) | rgb;
           glow[k * 6 + v] = (g << 24) | 0xFFFFFF;

@@ -122,7 +122,7 @@ List<DebrisFragment> crackPiece({
   final u = (t / life).clamp(0.0, 1.0);
   final rise = (t / .12).clamp(0.0, 1.0);
   final flicker = .85 + .15 * math.sin(t * 23 + flickerSeed);
-  final glow = rise * (1 - ((u - .15) / .55).clamp(0.0, 1.0)) * flicker;
+  final glow = rise * (1 - ((u - .25) / .5).clamp(0.0, 1.0)) * flicker;
   final char = ((u - .2) / .5).clamp(0.0, 1.0) * .8;
   final alpha = 1 - ((u - .55) / .45).clamp(0.0, 1.0);
   final scale = 1 - .35 * ((u - .3) / .7).clamp(0.0, 1.0);
