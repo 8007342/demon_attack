@@ -128,8 +128,22 @@ void main() {
     coreAt = b.chapter == CarrierChapter.core ? transformAt + 3.5 : -1;
     expect(transformAt, closeTo(CarrierHatches.fallSeconds, .05));
     expect(coreAt, greaterThan(0));
+    // boss-challenge §2.1: the core's force field rises with the door and
+    // takes the hits first, the core untouched, door open or shut.
+    expect(b.shield, b.coreFieldMax);
+    expect(b.coreFieldUp, isTrue);
+    for (var i = 0; i < 400 && b.shield > 0; i++) {
+      b.door = 0;
+      expect(m.hitBoss(b.x + 90), isTrue);
+    }
+    expect(b.shield, 0);
+    expect(b.core, core);
+    // §2.2: the door takes hits from 0.6 open, 14 × openness.
+    b.door = .55;
+    expect(m.hitBoss(b.x), isFalse, reason: 'shut below 0.6');
     b.door = 1;
-    expect(m.hitBoss(b.x + 15), isTrue, reason: '16 × openness');
+    expect(m.hitBoss(b.x + 15), isFalse, reason: '14 × openness');
+    expect(m.hitBoss(b.x + 13), isTrue, reason: '14 × openness');
     expect(b.core, core - 1);
   });
 

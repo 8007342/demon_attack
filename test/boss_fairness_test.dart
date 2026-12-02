@@ -5,44 +5,72 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'support/boss_fairness.dart';
 
-/// carrier-hatches §A11: the carrier fight made easier on purpose, checked
-/// against the values measured before the change with the same harness
-/// (`test/support/boss_fairness.dart`; plan/calibration-current.md,
-/// "Carrier hatches"). Per difficulty: the expert's time-to-kill and lives
-/// lost within their target bands, and the naive pilot's kill share.
-/// Measured on `game` at dde01449 (before carrier-hatches) with this
-/// harness: the expert's seconds and lives per five carriers, the naive
-/// pilot's kill share.
+/// boss-challenge §3 (supersedes carrier-hatches §A11's "easier" bands):
+/// the carrier made harder again on purpose, back to about the fight it was
+/// before carrier-hatches, checked with the same harness
+/// (`test/support/boss_fairness.dart`; plan/calibration-current.md, "Boss
+/// challenge"). Measured on `game` at dde01449 (before carrier-hatches):
+/// the expert's seconds and lives per five carriers, the naive pilot's kill
+/// share.
 const before = <String, ({double expert, double lives, double naiveKill})>{
   'easy': (expert: 476.7, lives: 72.67, naiveKill: .967),
   'normal': (expert: 689.3, lives: 111.83, naiveKill: .7),
   'hard': (expert: 666.0, lives: 109.83, naiveKill: .8),
 };
 
+/// The carrier-hatches fight as fire-rate-tune left it (`game` 5fc38f4b,
+/// the same harness): the one the operator found too easy.
+const hatches = <String, ({double expert, double lives})>{
+  'easy': (expert: 367.0, lives: 53.83),
+  'normal': (expert: 538.6, lives: 86.17),
+  'hard': (expert: 572.2, lives: 93.17),
+};
+
 void main() {
   for (final difficulty in Difficulty.values) {
-    test('carrier fairness ${difficulty.name}: easier within its targets', () {
-      final out = fairnessOf(difficulty);
-      // ignore: avoid_print
-      print('BOSS_FAIRNESS ${difficulty.name} ${jsonEncode(out)}');
-      final b = before[difficulty.name]!;
-      final e = out['expert']!, nv = out['naive']!;
-      final ratio = e['seconds']! / b.expert - 1;
-      final lostRatio = b.lives <= 0 ? 0.0 : e['lives']! / b.lives - 1;
-      final (lo, hi, llo, lhi, killMin) = switch (difficulty) {
-        Difficulty.easy => (-.30, -.20, -.35, -.25, 1.0),
-        Difficulty.normal => (-.25, -.15, -.30, -.20, .9),
-        Difficulty.hard => (-.15, -.05, -.20, -.10, 0.0),
-      };
-      expect(ratio, inInclusiveRange(lo, hi), reason: 'expert time-to-kill');
-      if (b.lives > 0) {
-        expect(lostRatio, inInclusiveRange(llo, lhi), reason: 'expert lives');
-      }
-      expect(
-        nv['kill']!,
-        greaterThanOrEqualTo(killMin),
-        reason: 'naive pilot kill share',
-      );
-    });
+    test(
+      'carrier fairness ${difficulty.name}: as hard as before the hatches',
+      () {
+        final out = fairnessOf(difficulty);
+        // ignore: avoid_print
+        print('BOSS_FAIRNESS ${difficulty.name} ${jsonEncode(out)}');
+        final b = before[difficulty.name]!, h = hatches[difficulty.name]!;
+        final e = out['expert']!, nv = out['naive']!;
+        // About the pre-hatches fight: −10 … +15 % in time and lives.
+        expect(
+          e['seconds']! / b.expert - 1,
+          inInclusiveRange(-.10, .15),
+          reason: 'expert time-to-kill against before the hatches',
+        );
+        expect(
+          e['lives']! / b.lives - 1,
+          inInclusiveRange(-.10, .15),
+          reason: 'expert lives against before the hatches',
+        );
+        // Clearly harder than the fight the operator found too easy.
+        expect(
+          e['seconds']! / h.expert,
+          greaterThanOrEqualTo(1.15),
+          reason: 'expert time-to-kill against carrier-hatches',
+        );
+        expect(
+          e['lives']! / h.lives,
+          greaterThanOrEqualTo(1.15),
+          reason: 'expert lives against carrier-hatches',
+        );
+        // Still winnable without leading: every carrier on Easy, most on
+        // Normal and Hard (measured 1.0, 0.733, 0.633).
+        final killMin = switch (difficulty) {
+          Difficulty.easy => .95,
+          Difficulty.normal => .65,
+          Difficulty.hard => .55,
+        };
+        expect(
+          nv['kill']!,
+          greaterThanOrEqualTo(killMin),
+          reason: 'naive pilot kill share',
+        );
+      },
+    );
   }
 }

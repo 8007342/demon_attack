@@ -443,10 +443,14 @@ class Carrier {
     Difficulty difficulty = Difficulty.normal,
     this.startingDirection = 1,
     this.startingPhase = 0,
-  }) : shieldMax = _hatchPool(
+  }) : hatchPoolMax = _hatchPool(
          DifficultyPolicy(difficulty).bossShieldForRoute(cycle),
          cycle,
          difficulty.index,
+       ),
+       coreFieldMax = CarrierHatches.coreFieldOf(
+         DifficultyPolicy(difficulty).bossShieldForRoute(cycle),
+         difficulty: difficulty.index,
        ),
        coreMax = math.max(
          1,
@@ -466,7 +470,7 @@ class Carrier {
     hatches = [
       for (final h in list) HatchState(h, fieldMax: field, hullMax: hull),
     ];
-    shield = shieldMax;
+    shield = hatchPoolMax;
     core = coreMax;
     motionPhase = startingPhase;
     x = forecastX(0, 1);
@@ -567,7 +571,27 @@ class Carrier {
     return y + 12 + (forceFieldDepth - 12) * math.sqrt(1 - offset * offset);
   }
 
-  double get rage => (1 - (shield + core) / (shieldMax + coreMax)).clamp(0, 1);
+  // --- boss-challenge §2.1: [shield] is the hatches' HP in the hatch
+  // chapter and the core's force field in the core chapter; [shieldMax]
+  // follows it. [rage] reads the hatches and the core only, as before (the
+  // core field does not change the carrier's motion).
+  /// The upper hatches' HP in all (the old shield redistributed).
+  final int hatchPoolMax;
+
+  /// The core's force field HP (raised when the transformation ends).
+  final int coreFieldMax;
+
+  /// The current shield's maximum: the hatches' pool, then the core field.
+  int get shieldMax =>
+      chapter == CarrierChapter.hatches ? hatchPoolMax : coreFieldMax;
+
+  /// The core field is up: the core takes no hit (core chapter only).
+  bool get coreFieldUp => chapter == CarrierChapter.core && shield > 0;
+
+  int get _hatchesLeft => chapter == CarrierChapter.hatches ? shield : 0;
+
+  double get rage =>
+      (1 - (_hatchesLeft + core) / (hatchPoolMax + coreMax)).clamp(0, 1);
   double get movementRate => 1 + rage * .9;
   int get direction => horizontalVelocity < 0 ? -1 : 1;
   double forecastX(double seconds, double speed) {
@@ -580,7 +604,7 @@ class Carrier {
         .clamp(82, 278);
   }
 
-  final int shieldMax, coreMax, formCount;
+  final int coreMax, formCount;
   late int shield, core;
   double x = 180, y = 205;
   int get phase =>
@@ -1173,8 +1197,22 @@ class ArcadeModel {
   /// (calibration: the hold's share of delayed arrivals, §A11).
   int coreLaunches = 0, coreHolds = 0;
 
+  /// boss-challenge §2.4: seconds of the relax beat still to run.
+  double _fightRelax = 0;
+
+  /// Seconds of the fight's relax beat still to run (read only).
+  double get fightRelaxLeft => _fightRelax;
+
+  /// boss-challenge §2.4: the fight flock timer's interval (in hostile-rate
+  /// units) for carrier form [phase] on tour [cycle]: carrier-v3's, times
+  /// [CarrierHatches.flockSpacing].
+  static double fightFlockSpacing(int phase, int cycle) =>
+      math.max(2.4, 5.6 - phase * 0.45 - cycle * 0.25) *
+      CarrierHatches.flockSpacing;
+
   /// A shield zeroed from outside the hit path (fixtures, saved states):
-  /// the hatches are gone and the core is exposed at once, no events.
+  /// the hatches are gone and the core is exposed at once, no events (and
+  /// with no core field: boss-challenge).
   static void syncChapter(Carrier b) {
     if (b.chapter != CarrierChapter.hatches || b.shield > 0) return;
     if (b.hatches.every((h) => h.destroyed)) return; // the real path
@@ -1223,6 +1261,9 @@ class ArcadeModel {
         b.transformT += dt;
         if (b.transformT >= CarrierHatches.transformSeconds) {
           b.chapter = CarrierChapter.core;
+          // --- boss-challenge §2.1: the core's force field rises with the
+          // exposed door; it must break before the core takes a hit.
+          b.shield = b.coreFieldMax;
           _queueGameEvent(GameEventNames.bossTransform, {
             ..._carrierEventData,
             'stage': 'end',
@@ -1325,6 +1366,7 @@ class ArcadeModel {
       h.hull = math.max(0, h.hull - damage);
       if (h.hull == 0) {
         h.fallen = 0;
+        _fightRelax = CarrierHatches.relaxSeconds; // --- boss-challenge
         _queueGameEvent(GameEventNames.bossHatchDrop, {
           ...data,
           'cause': 'shot',
@@ -2167,6 +2209,7 @@ class ArcadeModel {
 
   void _resetHints() {
     leadHinted = false;
+    _fightRelax = 0; // --- boss-challenge
     _hintAt.clear();
     _armourMisses.clear();
     _closedDoorHits.clear();
@@ -4917,6 +4960,14 @@ class ArcadeModel {
     // and opens ahead of the timer, and a flock from a high tier leaves
     // earlier by its longer transit, so each creature still arrives at
     // today's moment (arrival invariance); only the origins change.
+    // --- boss-challenge §2.4 (Booth's relax): after a hatch falls or the
+    // core field breaks, no new flock is chosen for [relaxSeconds].
+    if (_fightRelax > 0) {
+      if (_fightGate == null) {
+        _flock = math.max(_flock, _fightRelax * policy.hostileRate);
+      }
+      _fightRelax = math.max(0, _fightRelax - dt);
+    }
     final l = launches ??= _launchesFor();
     final tierY = _launchTierY(b);
     final early = CarrierHatches.early(tierY);
@@ -4969,8 +5020,7 @@ class ArcadeModel {
         if (hold > 0) coreHolds++;
       }
       _flock =
-          math.max(2.4, 5.6 - b.phase * 0.45 - cycle * 0.25) /
-              policy.hostileRate +
+          fightFlockSpacing(b.phase, cycle) / policy.hostileRate +
           early * policy.hostileRate;
     }
     // Fan attacks force positioning without tracking a player after launch.
@@ -4993,7 +5043,8 @@ class ArcadeModel {
     }
 
     // Fleet Supplies: progressive tactical drops after boss shield is depleted
-    if (b.shield == 0 && combat) {
+    // (boss-challenge: the hatches; the core field does not hold them).
+    if (b.chapter != CarrierChapter.hatches && combat) {
       crateSpawnTimer += dt;
       final struggle = lives <= 2;
       final spawnInterval = struggle ? 11.0 : 16.0;
@@ -5363,10 +5414,12 @@ class ArcadeModel {
       return hit;
     }
     if (b.chapter == CarrierChapter.transform) return false;
+    // --- boss-challenge §2.1: the core's force field (the core chapter).
+    // Its cells and the shield-failing/down steps belong to the hatch
+    // chapter (they are not queued twice); its break is the core door's
+    // `bossHatchFieldDown` (the glass stinger) and a raw `boss`.
     if (b.shield > 0) {
       final impactY = b.forceFieldSurfaceY(shotX);
-      final cellsBefore = Carrier.shieldCells(b.shield, b.shieldMax);
-      final shieldBefore = b.shield;
       b.shield = math.max(0, b.shield - damage);
       events.add('hit');
       blasts.add(Blast(shotX, impactY));
@@ -5380,8 +5433,16 @@ class ArcadeModel {
           'x': shotX,
         });
       }
-      _bossDecayEvents(b, cellsBefore: cellsBefore, shieldBefore: shieldBefore);
-      if (b.shield == 0) events.add('boss');
+      if (b.shield == 0) {
+        _queueGameEvent(GameEventNames.bossHatchFieldDown, {
+          ..._carrierEventData,
+          'hatch': CarrierHatches.core.id,
+          'tier': b.upperTiers + 1,
+          'side': CarrierHatches.core.side,
+        });
+        _fightRelax = CarrierHatches.relaxSeconds;
+        events.add('boss');
+      }
       return true;
     }
     // --- carrier-hatches §A5: the core door, wider (the only opening).
