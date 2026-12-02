@@ -31,3 +31,9 @@
 - [x] 5.4 `BossPainter`: the rig layers replace the bake's hero view in the composite (one pass, every stage), loaded and evicted with the hull (`<hull>+rig`); `BossDebrisLayer` flies a rig part with its own layer and hides it (`hideRigLayer`)
 - [x] 5.5 `test/boss_fight_link_test.dart`
 - [ ] 5.6 Operator playtest of the rig art: `/console?fight=5&set=thorn&art=rig&go=1` (and the bake for comparison: `art=bake`)
+
+## 6. Debris without wire frames (work/boss-debris-edges, operator 2026-12-02)
+"When the big boss ship assets fall apart, they have wire frames on their sprites, instead of being fully transparent."
+- [x] 6.1 The collapse's pieces: `prepareCollapse` disposes the fight composites, so every piece released after it had no pixels and drew the placeholder shard (a filled quad with a light outline); `BossPainter.composite()` falls back to the wreck's composite, and a piece without pixels draws nothing (`_shard` removed)
+- [x] 6.2 The torn-edge glow was a stroked rectangle around each piece; it is now the piece's own pixels tinted ember (`BlendMode.plus`), only for rig sprites
+- [x] 6.3 A rig piece flies from its own trimmed sprite rect (it was stretched into the part's untrimmed rect); a piece hidden in the hero view (`BossRigHero.hidden`, written by `tools/rig_hero_atlas`) falls unseen instead of as a rectangular crop of the hull; test: every part of a rig hull is packed or hidden

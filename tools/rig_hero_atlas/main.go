@@ -155,7 +155,7 @@ func build(root, out string) (map[string][]byte, error) {
 			return nil, fmt.Errorf("%s: two Apache-2.0 picks (%s, %s); keep one", r.Hull, prev, rp)
 		}
 		shipped[r.Hull] = rp
-		sprites, err := hullSprites(filepath.Join(out, r.Hull, "v2"))
+		sprites, hidden, err := hullSprites(filepath.Join(out, r.Hull, "v2"))
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", r.Hull, err)
 		}
@@ -177,17 +177,19 @@ func build(root, out string) (map[string][]byte, error) {
 			fmt.Fprintf(&dart, "      BossRigHeroLayer('%s', %d, %d, %d, %d, %d, %s, %s, %s),\n",
 				s.id, s.page, s.x, s.y, b.Dx(), b.Dy(), num(s.dx), num(s.dy), num(s.ppu))
 		}
-		dart.WriteString("    ],\n  ),\n")
+		dart.WriteString("    ],\n    hidden: [")
+		dart.WriteString(quoteAll(hidden))
+		dart.WriteString("],\n  ),\n")
 	}
 	dart.WriteString("};\n")
 	files[dartFile] = []byte(dart.String())
 	return files, nil
 }
 
-func hullSprites(dir string) ([]*sprite, error) {
+func hullSprites(dir string) ([]*sprite, []string, error) {
 	var p parts
 	if err := readJSON(filepath.Join(dir, "parts.json"), &p); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	var hero *view
 	for i := range p.Views {
@@ -196,7 +198,7 @@ func hullSprites(dir string) ([]*sprite, error) {
 		}
 	}
 	if hero == nil {
-		return nil, fmt.Errorf("no hero view %q in parts.json", p.Hero)
+		return nil, nil, fmt.Errorf("no hero view %q in parts.json", p.Hero)
 	}
 	ls := append([]layer(nil), hero.Layers...)
 	sort.SliceStable(ls, func(i, j int) bool {
@@ -206,13 +208,14 @@ func hullSprites(dir string) ([]*sprite, error) {
 		return ls[i].ID < ls[j].ID
 	})
 	var out []*sprite
+	var hidden []string // pieces with no opaque texel in the hero view (occluded)
 	for _, l := range ls {
 		if strings.HasPrefix(l.ID, "gate") {
 			continue
 		}
 		img, err := readPNG(filepath.Join(dir, l.File))
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		// The finished layer file may be denser than the manifest's texel (v2matte writes the
 		// render frame's resolution): k file px per manifest px, so the file holds texel*k px per
@@ -242,15 +245,19 @@ func hullSprites(dir string) ([]*sprite, error) {
 				}
 				if s := trimmed(img, r); s != nil {
 					add(s, fmt.Sprintf("%s#%d", l.ID, c))
+				} else {
+					hidden = append(hidden, fmt.Sprintf("%s#%d", l.ID, c))
 				}
 			}
 			continue
 		}
 		if s := trimmed(img, img.Bounds()); s != nil {
 			add(s, l.ID)
+		} else {
+			hidden = append(hidden, l.ID)
 		}
 	}
-	return out, nil
+	return out, hidden, nil
 }
 
 // trimmed copies the opaque bounding box of src within r; x, y hold the
@@ -428,10 +435,14 @@ class BossRigHeroLayer {
 /// A hull's rig-v2 hero art: its key (BossHeroHull.key), page assets and
 /// layers in draw order.
 class BossRigHero {
-  const BossRigHero(this.key, this.pages, this.layers);
+  const BossRigHero(this.key, this.pages, this.layers, {this.hidden = const []});
   final String key;
   final List<String> pages;
   final List<BossRigHeroLayer> layers;
+
+  /// Rig pieces with no visible texel in the hero view (occluded): the hull
+  /// never draws them, so their debris falls unseen (boss-debris-edges).
+  final List<String> hidden;
 }
 
 /// The hulls with rig-v2 hero art, by hero hull key.

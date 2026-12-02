@@ -24,6 +24,10 @@ As a carrier wears down, matching pieces of the drawn hull SHALL break off and f
 - **WHEN** a fast-decay fight runs to its end
 - **THEN** every hatch piece falls before the shield plates, those before any armour or module piece, and those before the collapse pieces, and every part has fallen once
 
+#### Scenario: No outlines
+- **WHEN** any piece breaks off, including during the collapse
+- **THEN** it is drawn only with its own hull pixels (transparent around them) and never as an outlined placeholder or a rectangle
+
 #### Scenario: Calm debris
 - **WHEN** Reduced effects is on
 - **THEN** only the large pieces fall, they spin less and their edges do not glow

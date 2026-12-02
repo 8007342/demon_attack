@@ -152,7 +152,11 @@ class BossPainter {
   // --- boss-fight-console: the debris layer crops the drawn hull (it
   // clones the image: a composite is disposed when the stage changes).
   /// The current composite of the [front] (or back) pass, if any.
-  CarrierComposite? composite({bool front = true}) => _composed[front]?.$1;
+  /// --- boss-debris-edges: after the collapse began the fight's composites
+  /// are disposed; the wreck's composite (the hull at death, same frame and
+  /// units) stands in, so the collapse's pieces still carry hull pixels.
+  CarrierComposite? composite({bool front = true}) =>
+      _composed[front]?.$1 ?? _wreckArt?.$1;
 
   void _dropMeshes() {
     for (final (c, m) in _composed.values) {

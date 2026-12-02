@@ -28,10 +28,14 @@ class BossRigHeroLayer {
 /// A hull's rig-v2 hero art: its key (BossHeroHull.key), page assets and
 /// layers in draw order.
 class BossRigHero {
-  const BossRigHero(this.key, this.pages, this.layers);
+  const BossRigHero(this.key, this.pages, this.layers, {this.hidden = const []});
   final String key;
   final List<String> pages;
   final List<BossRigHeroLayer> layers;
+
+  /// Rig pieces with no visible texel in the hero view (occluded): the hull
+  /// never draws them, so their debris falls unseen (boss-debris-edges).
+  final List<String> hidden;
 }
 
 /// The hulls with rig-v2 hero art, by hero hull key.
@@ -124,6 +128,7 @@ const bossRigHeroHulls = <String, BossRigHero>{
       BossRigHeroLayer('blisterR.spikes#2', 1, 1602, 1791, 9, 71, 210.67, -62.33, 2.00),
       BossRigHeroLayer('blisterR.spikes#3', 1, 1612, 1791, 9, 71, 218.67, 7.67, 2.00),
     ],
+    hidden: ['wingL.spikes#3', 'wingL.spikes#4', 'wingL.spikes#5', 'wingL.spikes#6', 'wingL.spikes#7'],
   ),
   'carrier5-thorn': BossRigHero(
     'carrier5-thorn',
@@ -301,5 +306,6 @@ const bossRigHeroHulls = <String, BossRigHero>{
       BossRigHeroLayer('barrierR#4', 2, 1920, 1091, 28, 83, 260.76, 52.80, 2.00),
       BossRigHeroLayer('barrierR#5', 2, 57, 1219, 27, 82, 263.12, 81.08, 2.00),
     ],
+    hidden: [],
   ),
 };
