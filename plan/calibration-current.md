@@ -923,7 +923,7 @@ The operator (2026-12-02): "The boss is now a bit too fragile … the hatches we
 only take damage when opened … we might need to restore the force shield for the boss, we can reduce the demon
 spawning rate". A **deliberate balance change** back toward the fight before carrier-hatches
 (`openspec/changes/boss-challenge/design.md`). Before is `game` 5fc38f4b; after is `work/boss-challenge` at
-COMMIT_PENDING.
+17707eb7.
 
 **The levers** (`lib/game/carrier_hatches.dart`):
 
