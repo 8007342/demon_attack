@@ -437,3 +437,10 @@ sit in the GPL-3.0 repo" (`plan/licences-to-sign.md`, lines 91–92).
 Pinned in this round: `licences/texts/qwen-research-license-2026-09-20.md`, `krea-2-community-license-v1.pdf`,
 `krea-2-community-license-v1.md`, `krea-2-community-license-v1.pdf.txt` (derived, see §2.2),
 `flux-non-commercial-license-v2.1.md`, `bsd-3-clause-real-esrgan.md`, `apache-2.0-flux-2-klein-4b.md`.
+
+## Hold lifted (operator, 2026-12-02)
+The 9B boss art is replaced by Apache-2.0 Qwen-Image-Edit-2511 picks for carrier1-thorn and carrier5-thorn (A5000 run 1,
+`plan/render-runs/boss-rig-v2.md`; `recipe-qwen.json` per hull). The 9B picks and their recipes were removed from `game`
+(they stay in git history and on `work/boss-heroes-9b` / `work/boss-live-1-cands`), and the operator asked for the
+release: "merge everything else to main and push to remote". No FLUX file is in `game`, so the no-release rule above
+no longer applies. Credits keep no FLUX rows (1b31ad8a).

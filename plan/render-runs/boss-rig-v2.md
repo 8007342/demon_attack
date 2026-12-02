@@ -453,3 +453,7 @@ spill page (2.6 MB PNG), carrier5-thorn 3 pages (3.7 MB). Resident RGBA ≈ 30 /
 fine for the console on a desktop, too much for a phone; open item before the rig art leaves the console (fewer
 overlapping full-body layers, or 1.5 px per unit). Try it: `/console?fight=5&set=thorn&art=rig&go=1` (carrier5) and
 `/console?fight=1&set=thorn&art=rig&go=1` (carrier1); `art=bake` for the comparison.
+
+**2026-12-02, release:** the 9B picks (`9b-s249000*`, their `recipe.json`) are removed from `game`; the Qwen picks
+are the hulls' only picks (`plan/licences-round-3.md`, "Hold lifted"). The rig page names are Flame-relative now
+(they carried an extra `assets/images/` prefix, so no rig page had loaded before boss-destruction).
