@@ -110,7 +110,10 @@ function M.collect(o, view, raws)
     local name = string.format('cand_%d.png', i - 1)
     local rest = d .. '/' .. string.format('cand_%d_win.png', i - 1)
     local args = q(o.out) .. ' ' .. q(o.hull) .. ' ' .. q(view) .. ' '
-    sh(q(BIN) .. ' v2place ' .. args .. q(raw) .. ' ' .. name)
+    -- boss-live-a5000: Qwen-Image-Edit reframes the subject; register its box to the clay's
+    -- (finish.comfy.register = "bbox" in the family, or FINISH_REGISTER=bbox)
+    local reg = os.getenv('FINISH_REGISTER') or jq(o.family, '.finish.comfy.register // empty')
+    sh(q(BIN) .. ' v2place ' .. args .. q(raw) .. ' ' .. name .. (o.backend == 'comfy-gpu' and reg == 'bbox' and ' bbox' or ''))
     local win = read(q(BIN) .. ' v2windows ' .. args .. q(d .. '/' .. name) .. ' ' .. q(rest) .. ' "#00FF00"')
     io.stderr:write(string.format('windows %s %s: %s\n', view, raw, win))
     local res = read(q(BIN) .. ' v2gate ' .. args .. q(d .. '/' .. name) .. ' "#00FF00" --windows ' .. q(rest))

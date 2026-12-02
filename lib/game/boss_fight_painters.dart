@@ -145,9 +145,22 @@ class BossDebrisLayer {
     ui.Image? image;
     Rect? src;
     final comp = armada.composite();
-    // The pixels: a crop of the live composite (a rig part names its
-    // `layer`, but no layer art ships yet, operator 2026-12-01).
-    if (comp != null) {
+    // --- boss-live-a5000 (4.5): a rig part with the rig-v2 hero art
+    // resident flies with its own layer's pixels, and the hull stops
+    // drawing that layer. Otherwise a crop of the live composite.
+    final layer = part.layer == null || !armada.rigReady
+        ? null
+        : armada.rigLayer(part.layer!);
+    if (layer != null) {
+      image = armada.rigPages![layer.page].clone();
+      src = Rect.fromLTWH(
+        layer.x.toDouble(),
+        layer.y.toDouble(),
+        layer.w.toDouble(),
+        layer.h.toDouble(),
+      );
+      armada.hideRigLayer(layer.id);
+    } else if (comp != null) {
       final hull = Rect.fromLTWH(r.left, r.top, r.width, r.height);
       final cut = hull.intersect(comp.rect);
       if (cut.width > 2 && cut.height > 2) {

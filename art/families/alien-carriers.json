@@ -7315,7 +7315,7 @@
                  "upscale_model": "RealESRGAN-x4plus", "upscale": false, "review_model": "qwen3.6-moe-35b-a3b-FLM", "review_model_light": "qwen3.5-9b-FLM",
                  "size": "512x512", "steps": 6, "cfg_scale": 1.0, "n": 1, "candidates": 2, "refs": ["clay", "depth", "lineart"],
                  "status": "option (a) of benchmark 1 (2026-11-30): 512² edits, 3 refs, n=1 per request, sequential (1024² with 3 refs hits Lemonade's 600 s cap). upscale stays false while the forge relay refuses /images/upscale (route-not-allowed, 2026-12-01)"},
-    "comfy": {"workflow": "art/workflows/sprites/carrier-hero-qwen.json", "fast": "art/workflows/sprites/carrier-hero-qwen-fast.json", "refine": "art/workflows/sprites/carrier-refine-qwen.json"},
+    "comfy": {"workflow": "art/workflows/sprites/carrier-hero-qwen.json", "fast": "art/workflows/sprites/carrier-hero-qwen-fast.json", "refine": "art/workflows/sprites/carrier-refine-qwen.json", "upscale": "art/workflows/sprites/upscale-x4.json", "register": "bbox"},
     "gate": {"iou": 0.95, "anchor_px": 3, "anchors_on": "the v2windows output (design 8); IoU on the model's own silhouette"},
     "windows": {"notes": "boss-rig-v2 design 8: rigsheet v2windows restores the functional windows (core, bay*) from the rig-only finish after the hard matte. Frame px.", "rim_px": 4, "feather_px": 8, "ring_px": 12, "gain": [0.5, 1.6], "despill_px": 8}
   },

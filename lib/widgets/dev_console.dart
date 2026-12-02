@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 
 import '../game/boss_atlas.dart'; // --- boss-fight-console
 import '../game/boss_grammar.dart'; // --- boss-fight-console
+import '../game/boss_rig_hero_atlas.dart'; // --- boss-fight-link
 import '../game/model.dart';
 import '../game/scene.dart' show ink, mint, gold;
 import '../review/dev_nav.dart';
@@ -174,7 +175,11 @@ class BossFightOptions {
     this.set = 0,
     this.decay = false,
     this.ascent = false,
+    this.art = BossFightArt.auto,
   });
+
+  /// --- boss-fight-link: which art the carrier wears (presentation only).
+  final BossFightArt art;
 
   /// Index into [setsOf] (the run's live carriers; run 1 has three).
   final int set;
@@ -230,6 +235,79 @@ class BossFightOptions {
   }
 }
 
+/// --- boss-fight-link: the carrier's art in a Boss Fight. [auto] wears the
+/// rig-v2 hero layers when the hull has them (`BossRigHeroAtlas`), else the
+/// projection bake; [bake] always the bake; [rig] the rig-v2 layers when
+/// present (the console marks a hull without them).
+enum BossFightArt {
+  auto('AUTO'),
+  bake('BAKE (V3)'),
+  rig('RIG V2 HERO');
+
+  const BossFightArt(this.label);
+  final String label;
+}
+
+/// --- boss-fight-link: a Boss Fight from the console URL's query.
+/// `fight` is the run (1-5; required), `set` an index from 0 or a set name
+/// (`thorn`), `difficulty` a [Difficulty] name, `decay`/`ascent`/`go` 1 or
+/// true, `art` auto|bake|rig.
+@immutable
+class BossFightLink {
+  const BossFightLink({
+    required this.route,
+    required this.set,
+    required this.difficulty,
+    required this.options,
+    required this.go,
+  });
+  final int route, set;
+  final Difficulty difficulty;
+  final BossFightOptions options;
+  final bool go;
+
+  ConsoleStart get start => ConsoleStart.bossFight(
+    difficulty: difficulty,
+    route: route,
+    options: options,
+  );
+
+  static bool _on(String? v) => v == '1' || v == 'true' || v == 'yes';
+
+  static BossFightLink? parse(Map<String, String> q) {
+    final run = int.tryParse(q['fight'] ?? '');
+    if (run == null) return null;
+    final route = (run - 1).clamp(0, 4);
+    final sets = BossFightOptions.setsOf(route);
+    final s = (q['set'] ?? '').toLowerCase();
+    var set = int.tryParse(s) ?? -1;
+    if (set < 0) {
+      set = sets.indexWhere((k) => k.endsWith('-$s'));
+    }
+    set = set.clamp(0, sets.length - 1);
+    final d = Difficulty.values.firstWhere(
+      (d) => d.name == (q['difficulty'] ?? '').toLowerCase(),
+      orElse: () => Difficulty.normal,
+    );
+    final art = BossFightArt.values.firstWhere(
+      (a) => a.name == (q['art'] ?? '').toLowerCase(),
+      orElse: () => BossFightArt.auto,
+    );
+    return BossFightLink(
+      route: route,
+      set: set,
+      difficulty: d,
+      options: BossFightOptions(
+        set: set,
+        decay: _on(q['decay']),
+        ascent: _on(q['ascent']),
+        art: art,
+      ),
+      go: _on(q['go']),
+    );
+  }
+}
+
 /// --- boss-fight-console: how the last Boss Fight went (the console shows
 /// it on return; one per page view, never stored).
 @immutable
@@ -271,8 +349,18 @@ enum ConsoleCarrier {
 
 /// The console page. [onStart] launches a run; the app pushes ArcadePage.
 class DevConsolePage extends StatefulWidget {
-  const DevConsolePage({super.key, required this.onStart, this.galleryUrl});
+  const DevConsolePage({
+    super.key,
+    required this.onStart,
+    this.galleryUrl,
+    this.query = const {},
+  });
   final void Function(BuildContext context, ConsoleStart start) onStart;
+
+  /// --- boss-fight-link: the console URL's query (`/console?fight=1&set=thorn
+  /// &difficulty=hard&decay=1&ascent=1&art=rig&go=1`): presets the Boss Fight
+  /// panel; `go=1` launches the fight on load (see [BossFightLink]).
+  final Map<String, String> query;
 
   /// Link to the art gallery build, or null to hide it.
   final String? galleryUrl;
@@ -296,6 +384,7 @@ class _DevConsolePageState extends State<DevConsolePage> {
   int fightSet = 0;
   bool fightDecay = false;
   bool fightAscent = false; // --- boss-ascent
+  BossFightArt fightArt = BossFightArt.auto; // --- boss-fight-link
   String? get _bonusId =>
       bonus == 0 || sector == 5 ? null : bonusLevels[bonus - 1].id;
 
@@ -316,6 +405,28 @@ class _DevConsolePageState extends State<DevConsolePage> {
     // Unlock audio inside the user gesture; the arcade page starts after.
     audioUnlock();
     widget.onStart(context, start);
+  }
+
+  // --- boss-fight-link: preset the panel from the URL, and launch on `go`.
+  @override
+  void initState() {
+    super.initState();
+    final link = BossFightLink.parse(widget.query);
+    if (link == null) return;
+    route = link.route;
+    fightSet = link.set;
+    difficulty = link.difficulty;
+    fightDecay = link.options.decay;
+    fightAscent = link.options.ascent;
+    fightArt = link.options.art;
+    if (link.go) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        // No user gesture here: the browser keeps audio locked until the
+        // first tap in the arcade (which unlocks it as usual).
+        widget.onStart(context, link.start);
+      });
+    }
   }
 
   @override
@@ -541,6 +652,7 @@ class _DevConsolePageState extends State<DevConsolePage> {
         set: set,
         decay: fightDecay,
         ascent: fightAscent,
+        art: fightArt,
       ),
     );
     return Container(
@@ -604,8 +716,22 @@ class _DevConsolePageState extends State<DevConsolePage> {
             fightAscent ? 1 : 0,
             (i) => setState(() => fightAscent = i == 1),
           ),
+          // --- boss-fight-link: the carrier's art.
+          const SizedBox(height: 14),
+          _heading('ART'),
+          _choices(
+            'fight-art',
+            [for (final a in BossFightArt.values) a.label],
+            fightArt.index,
+            (i) => setState(() => fightArt = BossFightArt.values[i]),
+          ),
           const SizedBox(height: 8),
-          _label(BossFightOptions.hullOf(route, set), _faint, 8),
+          _label(
+            '${BossFightOptions.hullOf(route, set)}'
+            '${BossRigHeroAtlas.hulls.containsKey(BossFightOptions.hullOf(route, set)) ? ' · RIG V2 HERO ART' : ' · BAKE ONLY'}',
+            _faint,
+            8,
+          ),
           const SizedBox(height: 14),
           FilledButton(
             key: const ValueKey('console-fight'),

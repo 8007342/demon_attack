@@ -397,3 +397,59 @@ only in the cache. Nothing in the game reads them yet:
    `.selected.S0`. That pick is framed for the v2 bundle (a different letterbox from `rig.py`'s control), and S2 and
    S3 would keep the Qwen-styled stage picks. That is a new route and a style decision, so it is left for the
    operator and the lead.
+
+## A5000 run 1 (2026-12-02, forge on macuahuitl-fedora, RTX A5000 24 GB, branch work/boss-live-a5000)
+
+The replacement route for the provisional FLUX 9B heroes (operator, 2026-12-01; runbook
+`plan/render-runs/boss-live-a5000.md`): Qwen-Image-Edit-2511 fp8mixed + the 2511 Lightning 4-step LoRA, all
+Apache-2.0, through the project's ComfyUI studio (`studio.run_workflow`, CUDA, ComfyUI v0.40.0). Hero view
+`p45_h+000_b+000`, the rig's clay at 1024² (`v2bench`) as the only input, the family prompt and negative
+(`finish.lua` job file). Wall times are per image after the first (which loads the model, about 24-43 s).
+
+**Pipeline changes.** `v2.lua` creates OUT (a fresh cache after a reset failed on the render log). `v2place ... bbox`
+registers the candidate's subject box to the clay silhouette's box (`finish.comfy.register` or `FINISH_REGISTER=bbox`;
+Qwen reframes by a few percent, as on carrier-v3). `tools/rig_hero_atlas` packs the matted hero layers for the game.
+A new studio workflow `art/workflows/sprites/upscale-x4.json` (RealESRGAN x4plus, BSD-3, 7-10 s for 1296² on CUDA).
+
+| Hull | Workflow | Seeds | denoise | Wall / image | IoU (bbox-registered) | Gate |
+|---|---|---|---|---|---|---|
+| carrier5-thorn | fast (Lightning, 4 steps, cfg 1) | 2490001-04 | 1.0 | 17 s | 0.919 / **0.955** / 0.932 / 0.889 | s2490002 passes |
+| carrier1-thorn | fast | 2490001-16 | 1.0 | 17 s | 0.75-0.90 (16 seeds) | none |
+| carrier1-thorn | full (`carrier-hero-qwen.json`, 40 steps, cfg 4) | 2490011-14 | 1.0 | 312 s | 0.827 / 0.923 / 0.824 / 0.906 | none |
+| carrier1-thorn | fast | 2490021-24 | 0.85 | 17 s | 0.81-0.91 | none |
+| carrier1-thorn | fast | 2490031-34 | 0.75 | 17 s | 0.980-0.983 | pass, **rejected**: still grey clay with a few accents (looked at) |
+| carrier1-thorn | fast, refine of full s2490012 (see below) | 2490041-44 | 0.5 | 17 s | 0.982-0.993 | pass; a grey rim from the clay fill shows |
+
+carrier1-thorn loses IoU to shape drift, not framing: the diff (clay red, candidate blue) shows the body drawn ~1 %
+narrower and the horns thicker on their inner side, and the thin outer thorns dropped. **Refine input** for carrier1:
+the best full-denoise candidate (full s2490012, IoU 0.923) registered to the clay box and kept inside the clay
+silhouette; the 45 648 texels it leaves empty inside the silhouette were first filled from the clay (rim stays grey
+after a 0.5 refine), then from the nearest painted texel (dilation; refine input 2), and refined at denoise 0.5 so the
+model repaints them while the outline holds. Composite tool: a session scratch Go program (`silcomp`), to be moved
+into `rigsheet` as `v2silfill` before another hull needs it.
+
+carrier5-thorn x4: `upscale-x4.json` on the raw (5184²), keyed from the raw with `rigsheet v2keyup` (despill 8 px),
+stored as a Lanczos 2880² lossless WebP (4.1 MB; the 5184² lossless WebP was 11.5 MB and the hero frame is 2820×2520).
+Gate from that file: IoU 0.954, bays 2.16 / 2.08 px, core 1 px, **pass**; 56 hero layers matted.
+
+### Picks
+| Hull | Pick | Gate | Reason |
+|---|---|---|---|
+| carrier5-thorn | Qwen fast s2490002, x4 keyed (`art/sprites/sources/boss-rig-v2/carrier5-thorn/qwen-s2490002*`, `recipe-qwen.json`) | IoU 0.954, pass | The only seed of four that passes; violet chitin, a dense rack of ivory thorns, ember gun ports: on the family palette. |
+| carrier1-thorn | refine s2490062 of full s2490012, x4 keyed (`art/sprites/sources/boss-rig-v2/carrier1-thorn/qwen-refine-s2490062*`, `recipe-qwen.json`) | IoU 0.994 (x4 source), bays 1.2 / 0.84 px, core 0.5 px, pass | No direct candidate passed; the refine of the best painted one has the highest IoU of four (0.992 raw) and no grey rim; the full 40-step parent keeps the most detail (bone spine, wine-red membranes, crystal ports). |
+
+Refine inputs are reproducible: `rigsheet v2silfill CLAY PARENT 1296 OUT paint` gives the committed hash
+(d1b0713c…). The parent and the other candidates are not committed (CLAUDE.md §5); their hashes are in the recipes.
+
+**Judge (task 6.4).** `tools/vlm_judge` with `qwen2.5vl:7b` (the host's Ollama has no `qwen3-vl:8b`, the calibrated
+model): both picks pass (silhouette 5, style 5, no defects, no edge bleed). Calibration miss: it also passes the
+rejected denoise-0.75 candidate (s2490031, grey clay with accents) at 5 / 5, so on this host the judge does not catch
+under-painting; the picks were also looked at. Follow-up: a paint-coverage pixel check (colour distance from the clay
+inside the silhouette) in `judge.lua`.
+
+**In the game** (boss-fight-console 4.5, group 5): `tools/rig_hero_atlas` packs each hull's 27 / 56 hero layers at
+2 px per unit (component packs split per component, 171 sprites for carrier5): carrier1-thorn 2 pages + a 24 px
+spill page (2.6 MB PNG), carrier5-thorn 3 pages (3.7 MB). Resident RGBA ≈ 30 / 38 MB beside the bake's 15 MB page:
+fine for the console on a desktop, too much for a phone; open item before the rig art leaves the console (fewer
+overlapping full-body layers, or 1.5 px per unit). Try it: `/console?fight=5&set=thorn&art=rig&go=1` (carrier5) and
+`/console?fight=1&set=thorn&art=rig&go=1` (carrier1); `art=bake` for the comparison.

@@ -45,6 +45,7 @@ end
 
 local bin = os.getenv('HOME') .. '/.cache/tillandsias-project/bin/rigsheet-boss-rig-v2'
 run('cd tools/rigsheet && go build -o ' .. q(bin) .. ' .')
+run('mkdir -p ' .. q(o.out)) -- a fresh cache (after a forge reset) has no OUT yet; the render log goes there
 local PY = io.popen('lua tools/boss_rig/setup_bpy.lua'):read('l')
 
 local want = {}

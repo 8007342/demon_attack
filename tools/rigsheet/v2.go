@@ -20,6 +20,7 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"image/draw"
 	"image/png"
 	"math"
 	"os"
@@ -1161,6 +1162,49 @@ func cmdV2Place(a []string) {
 	for y := 0; y < sh; y++ {
 		copy(crop.Pix[y*crop.Stride:(y+1)*crop.Stride], raw.Pix[(oy+y)*raw.Stride+ox*4:(oy+y)*raw.Stride+(ox+sw)*4])
 	}
-	save(filepath.Join(r.dir, a[2], a[4]), resize(crop, W, H))
-	fmt.Printf("%s %s: placed %s (%d^2 -> %dx%d)\n", r.Hull, a[2], a[3], size, W, H)
+	placed := resize(crop, W, H)
+	note := ""
+	// boss-live-a5000: `bbox` registers the candidate's subject box to the clay's silhouette box
+	// (Qwen-Image-Edit reframes: it zooms the subject by a few percent, which the gate reads as lost
+	// IoU although the shape is kept). The same registration as `rigsheet fit ... bbox` (carrier-v3).
+	if len(a) > 5 && a[5] == "bbox" {
+		clay := load(filepath.Join(r.dir, a[2], "comp_clay.png"))
+		ref, okR := subjectBox(clay, func(c color.NRGBA) bool { return c.A > 127 })
+		got, okG := subjectBox(placed, func(c color.NRGBA) bool { return c.A > 127 && !isKey(c) })
+		if okR && okG {
+			placed = registerBox(placed, got, ref)
+			note = fmt.Sprintf(", bbox %v -> %v", got, ref)
+		}
+	}
+	save(filepath.Join(r.dir, a[2], a[4]), placed)
+	fmt.Printf("%s %s: placed %s (%d^2 -> %dx%d%s)\n", r.Hull, a[2], a[3], size, W, H, note)
+}
+
+// subjectBox: the bounding box of the texels that pass [in] (false when none does).
+func subjectBox(m *image.NRGBA, in func(color.NRGBA) bool) (image.Rectangle, bool) {
+	b := m.Bounds()
+	x0, y0, x1, y1 := b.Max.X, b.Max.Y, b.Min.X-1, b.Min.Y-1
+	for y := b.Min.Y; y < b.Max.Y; y++ {
+		for x := b.Min.X; x < b.Max.X; x++ {
+			if in(m.NRGBAAt(x, y)) {
+				x0, y0, x1, y1 = min(x0, x), min(y0, y), max(x1, x), max(y1, y)
+			}
+		}
+	}
+	if x1 < x0 {
+		return image.Rectangle{}, false
+	}
+	return image.Rect(x0, y0, x1+1, y1+1), true
+}
+
+// registerBox maps the [from] box of [src] onto the [to] box (independent x and y scale), on a
+// key-green canvas of src's size.
+func registerBox(src *image.NRGBA, from, to image.Rectangle) *image.NRGBA {
+	sub := image.NewNRGBA(image.Rect(0, 0, from.Dx(), from.Dy()))
+	draw.Draw(sub, sub.Bounds(), src, from.Min, draw.Src)
+	scaled := resize(sub, to.Dx(), to.Dy())
+	out := image.NewNRGBA(src.Bounds())
+	draw.Draw(out, out.Bounds(), &image.Uniform{color.NRGBA{0, 255, 0, 255}}, image.Point{}, draw.Src)
+	draw.Draw(out, to, scaled, image.Point{}, draw.Src)
+	return out
 }
