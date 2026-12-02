@@ -23,3 +23,14 @@ A Boss Fight SHALL end at the carrier's destruction, after its collapse and vict
 #### Scenario: Last ship lost
 - **WHEN** the last ship of a Boss Fight is lost
 - **THEN** the defeat plays and the console shows `LOST`
+
+### Requirement: Boss Fight console link
+The console URL SHALL preset the Boss Fight panel from its query: `fight` (run 1-5), `set` (index or name), `difficulty`, `decay`, `ascent` and `art`; with `go=1` the fight SHALL start on load. Without `fight` the console SHALL open as before. Unknown or out-of-range values SHALL fall back to the panel's defaults or the nearest valid choice.
+
+#### Scenario: Straight into a fight
+- **WHEN** the operator opens `/console?fight=5&set=thorn&difficulty=hard&art=rig&go=1`
+- **THEN** run 5's thorn carrier fight starts on Hard in the rig-v2 hero art, and audio unlocks on the first tap in the arcade
+
+#### Scenario: Preset only
+- **WHEN** the operator opens `/console?fight=1&set=9&difficulty=impossible`
+- **THEN** the console shows the panel on run 1, its last set and Normal, and nothing starts

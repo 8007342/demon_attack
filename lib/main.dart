@@ -66,6 +66,8 @@ MaterialPageRoute<void> _appRoute(RouteSettings settings) => MaterialPageRoute(
   builder: (_) => isConsoleRoute(settings.name)
       ? DevConsolePage(
           galleryUrl: '/gallery/',
+          // --- boss-fight-link: the console URL's query presets the panel.
+          query: Uri.tryParse(settings.name ?? '')?.queryParameters ?? const {},
           onStart: (context, start) =>
               Navigator.of(context).pushNamed('/', arguments: start),
         )
@@ -421,6 +423,10 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
     start.applyTo(model);
     // --- boss-ascent: the climb is presentation only (the scene's).
     scene.bossDirector.ascent = start.bossFight?.ascent ?? false;
+    // --- boss-live-a5000: the Boss Fight's ART (the rig-v2 hero layers
+    // where the hull has them; every other run wears the bake).
+    scene.armada.rigArtWanted =
+        (start.bossFight?.art ?? BossFightArt.bake) != BossFightArt.bake;
   }
   // --- end console route
 
@@ -429,7 +435,10 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
     super.didChangeDependencies();
     if (!hintArtPrecached) {
       hintArtPrecached = true;
-      precacheImage(const AssetImage('assets/images/hint-scenes.webp'), context);
+      precacheImage(
+        const AssetImage('assets/images/hint-scenes.webp'),
+        context,
+      );
     }
   }
 
@@ -2140,7 +2149,8 @@ class _ArcadePageState extends State<ArcadePage> with WidgetsBindingObserver {
       border: Border.all(color: const Color(0xFF6B5A33)),
     ),
     child: Text(
-      model.bossFight // --- boss-fight-console
+      model
+              .bossFight // --- boss-fight-console
           ? 'BOSS FIGHT · NOT RANKED'
           : 'CONSOLE RUN · NOT RANKED',
       style: TextStyle(fontSize: 7, letterSpacing: 1.2, color: gold),

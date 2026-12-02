@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import 'boss_atlas.dart';
+import 'boss_rig_hero_atlas.dart'; // --- boss-live-a5000
 import 'boss_director.dart';
 import 'boss_grammar.dart';
 import 'carrier_bend.dart';
@@ -51,6 +52,42 @@ class BossPainter {
   /// carrier-v3-render: the hull's decoded data page (height grids, field
   /// distance, fracture chunks), null until decoded or for a hull without.
   CarrierRenderData? renderData;
+
+  // --- boss-live-a5000 (boss-fight-console 4.5): the rig-v2 hero layer art.
+  /// Whether this run wears the rig-v2 hero art where the hull has it (the
+  /// console Boss Fight's ART choice; off for every other run).
+  bool rigArtWanted = false;
+
+  /// The resident rig-v2 hero art of [hero] and its decoded pages (null
+  /// while the run wears the bake), and the rig layers that already fell.
+  BossRigHero? rigHero;
+  List<ui.Image>? rigPages;
+  final Set<String> rigGone = {};
+  bool get rigReady => heroReady && rigHero != null && rigPages != null;
+
+  /// The pages the composite layers index: the rig art's, else the bake's.
+  List<ui.Image> get _composePages => rigReady ? rigPages! : heroPages!;
+
+  /// The rig layer [id]'s sprite (debris), or null.
+  BossRigHeroLayer? rigLayer(String id) {
+    for (final l in rigHero?.layers ?? const <BossRigHeroLayer>[]) {
+      if (l.id == id) return l;
+    }
+    return null;
+  }
+
+  void _dropRig() {
+    rigHero = null;
+    rigPages = null;
+    rigGone.clear();
+    _heightsKey = null;
+  }
+
+  /// A rig layer fell (the debris took its pixels): the hull stops drawing
+  /// it from the next composite on.
+  void hideRigLayer(String id) {
+    if (rigReady && rigGone.add(id)) _heightsKey = null;
+  }
 
   /// The Overflight's underside (`fin_belly`), loaded with the hull.
   ui.Image? bellyImage;
@@ -157,6 +194,32 @@ class BossPainter {
     final h = hero!;
     final v = h.views[BossView.hero.storedTag];
     if (v == null) return const [];
+    // --- boss-live-a5000: the rig-v2 hero layers replace the bake's hero
+    // view at every stage (one pass: the back one; the gates paint live
+    // above it). A fallen layer is gone; the bake's stage art is not used.
+    final rig = rigReady ? rigHero : null;
+    if (rig != null) {
+      if (front == true) return const [];
+      return [
+        for (final l in rig.layers)
+          if (!rigGone.contains(l.id))
+            CarrierCompositeLayer(
+              page: l.page,
+              src: Rect.fromLTWH(
+                l.x.toDouble(),
+                l.y.toDouble(),
+                l.w.toDouble(),
+                l.h.toDouble(),
+              ),
+              dst: Rect.fromLTWH(l.dx, l.dy, l.w / l.ppu, l.h / l.ppu),
+              flip: false,
+              height: CarrierBend.heightOf(
+                _moduleOf(l.id.split(RegExp(r'[.#]')).first),
+              ),
+              stump: false,
+            ),
+      ];
+    }
     final st = _drawnStage(v, stage);
     final out = <CarrierCompositeLayer>[];
     for (final pass in front == null ? const [false, true] : [front]) {
@@ -203,6 +266,12 @@ class BossPainter {
       ..write('|')
       ..writeAll(assembly?.modules.map((m) => m.id) ?? const ['*'], ',')
       ..write('|${footprint != null}');
+    // --- boss-live-a5000: the rig art and its fallen layers.
+    if (rigReady) {
+      key
+        ..write('|rig:')
+        ..writeAll(rigGone.toList()..sort(), ',');
+    }
     return key.toString();
   }
 
@@ -268,7 +337,12 @@ class BossPainter {
         rect.right.ceilToDouble(),
         rect.bottom.ceilToDouble(),
       );
-      final comp = CarrierComposer.compose(layers, heroPages!, rect, key: key);
+      final comp = CarrierComposer.compose(
+        layers,
+        _composePages,
+        rect,
+        key: key,
+      );
       composites++;
       final mesh = CarrierWarpMesh(
         rect,
@@ -469,9 +543,17 @@ class BossPainter {
         packed: packed,
       ).hull];
 
+  /// The resident key's suffix while a hull wears its rig-v2 hero art.
+  static const rigSuffix = '+rig';
+
   /// Every asset of hero hull [key] (pages and belly), or of frontal class
   /// `frontal:<n>`.
   static List<String> assetsOf(String key) {
+    // --- boss-live-a5000: `<hull>+rig` also holds the rig-v2 hero pages.
+    if (key.endsWith(rigSuffix)) {
+      final hull = key.substring(0, key.length - rigSuffix.length);
+      return [...assetsOf(hull), ...?BossRigHeroAtlas.hulls[hull]?.pages];
+    }
     final h = BossHeroAtlas.hulls[key];
     if (h == null) {
       return [BossAtlas.classes[int.parse(key.split(':').last)].asset];
@@ -499,7 +581,13 @@ class BossPainter {
     final heroHull =
         BossHeroAtlas.hulls[hullOverride] ??
         heroForRun(model.cycle, model.bossVariant);
-    final want = heroHull?.key ?? 'frontal:$cls';
+    // --- boss-live-a5000: the rig-v2 hero art, when wanted and packed.
+    final rig = rigArtWanted && heroHull != null
+        ? BossRigHeroAtlas.hulls[heroHull.key]
+        : null;
+    final want = heroHull == null
+        ? 'frontal:$cls'
+        : '${heroHull.key}${rig != null ? rigSuffix : ''}';
     if (!needed) {
       if (anyReady && loadedKey != null) {
         assetsOf(loadedKey!).forEach(evict);
@@ -511,6 +599,7 @@ class BossPainter {
         bellySprite = null;
         loadedClass = null;
         loadedKey = null;
+        _dropRig();
       }
       return;
     }
@@ -535,6 +624,15 @@ class BossPainter {
           if (_loadingKey != want) return;
           final old = loadedKey;
           if (heroHull != null) {
+            _dropRig();
+            if (rig != null) {
+              Future.wait(rig.pages.map(load)).then((pages) {
+                if (loadedKey != want) return;
+                rigHero = rig;
+                rigPages = pages;
+                _heightsKey = null; // recompose in the rig art
+              });
+            }
             hero = heroHull;
             heroPages = imgs.sublist(0, heroHull.pages.length);
             bellySprite = belly;
@@ -558,7 +656,11 @@ class BossPainter {
           loadedClass = cls;
           loadedKey = want;
           _loadingKey = null;
-          if (old != null && old != want) assetsOf(old).forEach(evict);
+          if (old != null && old != want) {
+            final keep = assetsOf(want)
+                .toSet(); // boss-live-a5000: bake <-> rig
+            assetsOf(old).where((a) => !keep.contains(a)).forEach(evict);
+          }
         })
         .catchError((Object _) {
           _loadingKey = null;
@@ -1188,7 +1290,7 @@ class BossPainter {
       final rect = Rect.fromLTRB(f.$1, f.$2, f.$3, f.$4);
       final comp = CarrierComposer.compose(
         layers,
-        heroPages!,
+        _composePages,
         rect,
         key: key,
         char: .42,

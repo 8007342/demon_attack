@@ -22,4 +22,12 @@
 - [x] 4.2 §2 gates
 - [ ] 4.3 Operator playtest on /console (cue colours, debris amount, the return)
 - [x] 4.4 boss-rig-v2: a layer catalogue replaces the crops: the rig's geometry (`lib/game/boss_rig_parts.dart`, design §3.4); the pixels stay composite crops (operator, 2026-12-01)
-- [ ] 4.5 The rig's layer art replaces the composite crops, once a generative hero passes the gate (boss-rig-v2 4.6/4.7). 2026-12-01: two 9B heroes pass and are matted into the hero view's layers (boss-rig-v2 4.12); the consumer of the layer pixels is still to build
+- [x] 4.5 The rig's layer art replaces the composite crops, once a generative hero passes the gate (boss-rig-v2 4.6/4.7). 2026-12-01: two 9B heroes pass and are matted into the hero view's layers (boss-rig-v2 4.12); the consumer of the layer pixels is still to build. 2026-12-02: built (group 5) with the Apache-2.0 Qwen heroes of carrier1-thorn and carrier5-thorn; the console Boss Fight wears them (ART), every other run the bake
+
+## 5. Console link and the rig-v2 hero art (work/boss-live-a5000, 2026-12-02)
+- [x] 5.1 `BossFightLink` (`lib/widgets/dev_console.dart`): `/console?fight=&set=&difficulty=&decay=&ascent=&art=&go=` presets the panel; `go=1` starts the fight on load (`DevConsolePage.query`, from the route name in `lib/main.dart`)
+- [x] 5.2 The panel's ART choice (`BossFightArt` auto / bake / rig) and the hull label (`RIG V2 HERO ART` or `BAKE ONLY`); `BossFightOptions.art`; the page sets `BossPainter.rigArtWanted` (off for every other run)
+- [x] 5.3 `tools/rig_hero_atlas` (Go): the hero view's matted `fin_L_*` layers → `assets/images/boss-<hull>-rig-<n>.png` + `lib/game/boss_rig_hero_atlas.dart`; component packs split per component (the ids of `boss_rig_parts.dart`); refuses non-Apache-2.0 picks
+- [x] 5.4 `BossPainter`: the rig layers replace the bake's hero view in the composite (one pass, every stage), loaded and evicted with the hull (`<hull>+rig`); `BossDebrisLayer` flies a rig part with its own layer and hides it (`hideRigLayer`)
+- [x] 5.5 `test/boss_fight_link_test.dart`
+- [ ] 5.6 Operator playtest of the rig art: `/console?fight=5&set=thorn&art=rig&go=1` (and the bake for comparison: `art=bake`)

@@ -30,7 +30,7 @@
 - [x] 4.5 `rigsheet v2gate` (IoU of the model's silhouette on the key against the mat alpha, core and bay windows within 3 px) and `v2matte` (projection bake with the mat alpha as the hard matte, rig-only under-paint)
 - [ ] 4.6 Tilt views from a generative hero: project the finished hero onto the mesh (the `tools/rigkit/bake.py` route) instead of the rig-only shade (still open on 2026-12-01: the 9B heroes are matted into the hero view only; `bake.py` projects onto the carrier-v3 `rig.py` rig, not the v2 views; ledger "Heroes landed")
 - [ ] 4.7 First live lemonade run once Tillandsias ships #1775 (probe, one hero job per demo hull, gate, review, ledger). The forge relay's 120 s cap still blocks the live call (#1808); the hero jobs ran host-side as bench 2, and their picks are gated, judged and collected (4.12)
-- [ ] 4.8 comfy-gpu: run one studio job from `jobs/comfy-<view>.json` through `--collect`
+- [x] 4.8 comfy-gpu: run one studio job from `jobs/comfy-<view>.json` through `--collect` (A5000 run 1, 2026-12-02: Qwen-Image-Edit-2511 picks for carrier1-thorn and carrier5-thorn; `v2place ... bbox`, `rigsheet v2silfill`; ledger "A5000 run 1")
 - [x] 4.9 `rigsheet v2windows` (design §8): hard matte, the functional windows (core, bays) restored from the rig-only finish with a feathered, colour-matched rim, key holes under-painted and the edge despilled; parameters `finish.windows`
 - [x] 4.10 `v2gate --windows`: anchors on the restored image, IoU on the candidate's own silhouette; `finish.lua` collect is place → windows → gate → review → matte (of the restored pick)
 - [x] 4.11 Fixture tests `go test -run Windows ./tools/rigsheet`; benchmark 1 re-gated (all four candidates pass, design §8); sheet `art/contact/boss-rig-v2-windows-bench1.png` (`rigsheet v2winsheet`)
@@ -48,4 +48,4 @@
 - [x] 6.1 `tools/vlm_judge/judge.lua`: candidate vs the rig's clay reference through a local Ollama VLM (`qwen3-vl:8b`, JSON schema, temperature 0), plus reference-relative pixel checks (edge bleed, missing key); reject-only, `v2gate` stays authoritative
 - [x] 6.2 Calibration on benchmark 1 (ledger "## Ollama judge (2026-12-01)")
 - [x] 6.3 Judge the live-run candidates (`work/boss-live-1-cands`, bench 2, 9B): all four pass; picks agreed (ledger)
-- [ ] 6.4 Feed `reject` into `finish.lua --review` and judge the A5000 Qwen candidates when they land
+- [ ] 6.4 Feed `reject` into `finish.lua --review` and judge the A5000 Qwen candidates when they land (2026-12-02: both picks judged with `qwen2.5vl:7b`, pass; the judge also passed an under-painted reject, so a paint-coverage check comes first; ledger "A5000 run 1")

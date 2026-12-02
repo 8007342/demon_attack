@@ -27,3 +27,14 @@ As a carrier wears down, matching pieces of the drawn hull SHALL break off and f
 #### Scenario: Calm debris
 - **WHEN** Reduced effects is on
 - **THEN** only the large pieces fall, they spin less and their edges do not glow
+
+### Requirement: Rig-v2 hero art in the Boss Fight
+The console Boss Fight SHALL offer the carrier's art: AUTO and RIG V2 HERO wear the hull's rig-v2 hero layers when they are packed, BAKE the projection bake; every other run SHALL wear the bake. A rig part whose debris falls SHALL fly with its own layer's pixels and leave the hull. Only art whose model licence permits shipping SHALL be packed.
+
+#### Scenario: A layer falls
+- **WHEN** a Boss Fight on a hull with rig-v2 hero art releases the part `wingR.spikes#3`
+- **THEN** that spike flies with its own pixels and the hull is drawn without it from the next frame on
+
+#### Scenario: Provisional art stays out
+- **WHEN** `tools/rig_hero_atlas` packs a hull whose pick recipe names a non-commercial model licence
+- **THEN** the hull is skipped and its art is not written under `assets/`
