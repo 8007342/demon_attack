@@ -101,6 +101,12 @@ class BossPainter {
   String? loadedKey;
   String? _loadingKey;
 
+  /// --- boss-destruction: a hero hull's art is on its way (the scene then
+  /// draws no stand-in: the old flat boss sprite flashed first, operator
+  /// 2026-12-02).
+  bool get heroLoading =>
+      _loadingKey != null && !_loadingKey!.startsWith('frontal:');
+
   /// The drawn hull's modules and detach orders (for the director).
   List<(String, int?)> get modules => [
     if (heroReady)
@@ -204,6 +210,15 @@ class BossPainter {
     final rig = rigReady ? rigHero : null;
     if (rig != null) {
       if (front == true) return const [];
+      // A layer whose own armour (or the slot's covering layer) fell is
+      // laid bare: its pixels under the armour are only the rig's shading,
+      // so it reads burnt (boss-destruction).
+      bool bare(String id) {
+        final slot = id.split(RegExp(r'[.#]')).first;
+        if (id == slot) return rigGone.contains('$slot.armour');
+        return false;
+      }
+
       return [
         for (final l in rig.layers)
           if (!rigGone.contains(l.id))
@@ -221,6 +236,7 @@ class BossPainter {
                 _moduleOf(l.id.split(RegExp(r'[.#]')).first),
               ),
               stump: false,
+              scorch: bare(l.id) ? .62 : 0,
             ),
       ];
     }
@@ -614,6 +630,11 @@ class BossPainter {
     // packed yet.
     final belly = heroHull == null ? null : bellyOf(heroHull);
     final data = heroHull?.data;
+    // --- boss-debris-edges: the rig-v2 pages load in the same batch, so
+    // the hull appears in its final art at once (the bake no longer shows
+    // first and swaps, operator 2026-12-02).
+    // A rig page that fails to load never blocks the hull: it then wears
+    // the bake (boss-destruction).
     final pending = heroHull != null
         ? Future.wait(
             [
@@ -621,7 +642,14 @@ class BossPainter {
               if (belly != null) belly.asset,
               if (data != null) data.asset,
             ].map(load),
-          )
+          ).then((base) async {
+            if (rig == null) return base;
+            try {
+              return [...base, ...await Future.wait(rig.pages.map(load))];
+            } catch (_) {
+              return base;
+            }
+          })
         : load(BossAtlas.classes[cls].asset).then((i) => [i]);
     pending
         .then((imgs) {
@@ -629,22 +657,21 @@ class BossPainter {
           final old = loadedKey;
           if (heroHull != null) {
             _dropRig();
-            if (rig != null) {
-              Future.wait(rig.pages.map(load)).then((pages) {
-                if (loadedKey != want) return;
-                rigHero = rig;
-                rigPages = pages;
-                _heightsKey = null; // recompose in the rig art
-              });
+            final n = heroHull.pages.length;
+            final iData = n + (belly != null ? 1 : 0);
+            final iRig = iData + (data != null ? 1 : 0);
+            if (rig != null && imgs.length >= iRig + rig.pages.length) {
+              rigHero = rig;
+              rigPages = imgs.sublist(iRig, iRig + rig.pages.length);
             }
             hero = heroHull;
-            heroPages = imgs.sublist(0, heroHull.pages.length);
+            heroPages = imgs.sublist(0, n);
             bellySprite = belly;
-            bellyImage = belly == null ? null : imgs[heroHull.pages.length];
+            bellyImage = belly == null ? null : imgs[n];
             image = null;
             renderData = null;
             if (data != null) {
-              CarrierRenderData.decode(data, imgs.last).then((d) {
+              CarrierRenderData.decode(data, imgs[iData]).then((d) {
                 if (hero?.key != heroHull.key) return;
                 renderData = d;
                 _heightsKey = null; // rebuild the height field from the bake

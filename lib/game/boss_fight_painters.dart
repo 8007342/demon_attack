@@ -3,6 +3,7 @@
 // that breaks off it. Presentation only: both read the model and its
 // queued events and never write either.
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/painting.dart';
@@ -12,12 +13,22 @@ import 'boss_debris.dart';
 import 'boss_director.dart' show BossView;
 import 'boss_painter.dart';
 import 'boss_readability.dart';
+import 'debris_fracture.dart'; // --- boss-destruction
 import 'model.dart';
 
 /// A part in flight (world units).
 class _Piece {
   _Piece(this.part, this.image, this.src, [this.dst]);
   final BossDebrisPart part;
+
+  /// --- boss-destruction: its fragments (cracked on release) and the
+  /// texture they sample; empty without pixels.
+  List<DebrisFragment> fragments = const [];
+  ui.ImageShader? shader;
+  int seed = 0;
+
+  /// Seconds each fragment burns after it breaks free.
+  static const burn = 1.8;
 
   /// A clone of the hull art it was cropped from (disposed with it), and
   /// the source pixels; null draws nothing (boss-debris-edges).
@@ -28,9 +39,14 @@ class _Piece {
   /// (a rig layer's own trimmed sprite rect); null: the part's rect.
   final Rect? dst;
   double x = 0, y = 0, vx = 0, vy = 0, spin = 0, rotation = 0, age = 0;
-  static const life = 2.4;
+  double life = 2.4;
   double get progress => (age / life).clamp(0.0, 1.0);
   bool get done => age >= life;
+
+  void dispose() {
+    shader?.dispose();
+    image?.dispose();
+  }
 }
 
 /// The debris: releases from [BossDebrisPlanner], drawn as crops of the
@@ -76,6 +92,25 @@ class BossDebrisLayer {
   }
 
   final Paint _paint = Paint()..filterQuality = FilterQuality.low;
+
+  static final Float64List _identity = Float64List.fromList(const [
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+  ]);
 
   /// At most this many pieces fly at once (the oldest leave first).
   static const maxFlying = 28;
@@ -137,7 +172,7 @@ class BossDebrisLayer {
     }
     _flying.removeWhere((p) {
       if (!p.done) return false;
-      p.image?.dispose();
+      p.dispose();
       return true;
     });
   }
@@ -199,69 +234,130 @@ class BossDebrisLayer {
     final h = (part.id.hashCode & 0xFFFF) / 0xFFFF;
     final side = cx == 0 ? (h < .5 ? -1.0 : 1.0) : cx.sign;
     final heft = part.size.clamp(.5, 2.0);
+    // --- boss-destruction: the piece drifts off slowly and barely turns;
+    // it cracks into fragments that break free in a wave from a crack's
+    // origin, each burning and fading on its own (no big spinning slab).
     final p = _Piece(part, image, src, dst)
       ..x = b.x + at.dx
       ..y = b.y + at.dy
-      ..vx = side * (14 + 34 * h) / heft
-      ..vy = -(10 + 22 * (1 - h)) / heft
-      ..spin = (calm ? .3 : 1) * side * (.8 + 2.2 * h) / heft;
-    _flying.add(p);
-    while (_flying.length > maxFlying) {
-      _flying.removeAt(0).image?.dispose();
-    }
-  }
-
-  void paint(Canvas c, {bool calm = false}) {
-    for (final p in _flying) {
-      final r = p.part.rect;
-      final k = p.progress;
-      final scale = 1 - .45 * k;
-      final alpha = 1 - ((k - .6) / .4).clamp(0.0, 1.0);
-      if (alpha <= 0) continue;
-      final dst =
-          p.dst ??
+      ..vx = side * (6 + 14 * h) / heft
+      ..vy = -(4 + 8 * (1 - h)) / heft
+      ..spin = (calm ? .05 : .18) * side * (.5 + h) / heft
+      ..seed = part.id.hashCode & 0x7fffffff;
+    final img = image, s = src;
+    if (img != null && s != null) {
+      final d =
+          dst ??
           Rect.fromCenter(
             center: Offset.zero,
             width: r.width,
             height: r.height,
           );
-      c.save();
-      c.translate(p.x, p.y);
-      c.rotate(p.rotation);
-      c.scale(scale);
-      final img = p.image, src = p.src;
-      if (img != null && src != null) {
-        _paint
-          ..color = Color.fromRGBO(255, 255, 255, alpha)
-          ..colorFilter = null;
-        c.drawImageRect(img, src, dst, _paint);
+      p.fragments = crackPiece(
+        left: d.left,
+        top: d.top,
+        width: d.width,
+        height: d.height,
+        srcLeft: s.left,
+        srcTop: s.top,
+        srcWidth: s.width,
+        srcHeight: s.height,
+        seed: p.seed,
+      );
+      p.shader = ui.ImageShader(img, TileMode.clamp, TileMode.clamp, _identity);
+      var last = 0.0;
+      for (final fr in p.fragments) {
+        last = math.max(last, fr.delay);
       }
-      // --- boss-debris-edges: a piece with no pixels draws nothing. The old
-      // placeholder shard (a filled quad with a light outline) read as a
-      // wire frame at the collapse (operator 2026-12-02).
-      // The torn piece glows a moment (none with the calm look).
-      // --- boss-debris-edges: the glow is the piece's own pixels tinted
-      // ember and added on top, so it follows the sprite's shape; never a
-      // rectangle around it (that read as a wire frame, operator 2026-12-02).
-      if (!calm && p.age < .5 && img != null && src != null && p.dst != null) {
-        _glow.colorFilter = ColorFilter.mode(
-          const Color(0xFFFF7A3A)
-              .withValues(alpha: alpha * (1 - p.age / .5) * .55),
-          BlendMode.srcIn,
-        );
-        c.drawImageRect(img, src, dst, _glow);
-      }
-      c.restore();
+      p.life = last + _Piece.burn;
     }
+    _flying.add(p);
+    while (_flying.length > maxFlying) {
+      _flying.removeAt(0).dispose();
+    }
+  }
+
+  void paint(Canvas c, {bool calm = false}) {
+    for (final p in _flying) {
+      final sh = p.shader;
+      final n = p.fragments.length;
+      if (sh == null || n == 0) continue;
+      final pos = Float32List(n * 12), tex = Float32List(n * 12);
+      final base = Int32List(n * 6), glow = Int32List(n * 6);
+      final cs = math.cos(p.rotation), sn = math.sin(p.rotation);
+      var any = false;
+      for (var k = 0; k < n; k++) {
+        final f = p.fragments[k];
+        final t = p.age - f.delay;
+        final b = debrisBurn(t, _Piece.burn, k);
+        if (b.alpha > 0) any = true;
+        // Free of the piece: it drifts, falls a little, turns and shrinks
+        // about its own centre.
+        final tt = math.max(0.0, t);
+        final ox = f.vx * tt, oy = f.vy * tt + 14 * tt * tt;
+        final fa = f.spin * tt;
+        final fc = math.cos(fa), fs = math.sin(fa);
+        for (var v = 0; v < 6; v++) {
+          final o = k * 12 + v * 2;
+          final rx = (f.rest[o] - f.cx) * b.scale;
+          final ry = (f.rest[o + 1] - f.cy) * b.scale;
+          final lx = f.cx + ox + fc * rx - fs * ry;
+          final ly = f.cy + oy + fs * rx + fc * ry;
+          pos[o] = p.x + cs * lx - sn * ly;
+          pos[o + 1] = p.y + sn * lx + cs * ly;
+          tex[o] = f.tex[o];
+          tex[o + 1] = f.tex[o + 1];
+        }
+        // Charred: darker and a little warm; the glow is ember light.
+        final dark = 1 - .78 * b.char;
+        final a = (b.alpha * 255).round().clamp(0, 255);
+        final rgb =
+            ((255 * dark).round() << 16) |
+            ((232 * dark).round() << 8) |
+            (220 * dark).round();
+        final g = calm ? 0 : (b.glow * b.alpha * 230).round().clamp(0, 255);
+        for (var v = 0; v < 6; v++) {
+          base[k * 6 + v] = (a << 24) | rgb;
+          glow[k * 6 + v] = (g << 24) | 0xFFFFFF;
+        }
+      }
+      if (!any) continue;
+      final verts = ui.Vertices.raw(
+        ui.VertexMode.triangles,
+        pos,
+        textureCoordinates: tex,
+        colors: base,
+      );
+      _paint.shader = sh;
+      c.drawVertices(verts, BlendMode.modulate, _paint);
+      verts.dispose();
+      if (!calm) {
+        // --- boss-debris-edges / boss-destruction: the burn is the
+        // fragment's own pixels lit ember (added on top): it follows the
+        // shape, never a rectangle or an outline.
+        final lit = ui.Vertices.raw(
+          ui.VertexMode.triangles,
+          pos,
+          textureCoordinates: tex,
+          colors: glow,
+        );
+        _glow.shader = sh;
+        c.drawVertices(lit, BlendMode.modulate, _glow);
+        lit.dispose();
+      }
+    }
+    _paint.shader = null;
+    _glow.shader = null;
   }
 
   final Paint _glow = Paint()
     ..blendMode = BlendMode.plus
-    ..filterQuality = FilterQuality.low;
+    ..filterQuality = FilterQuality.low
+    ..colorFilter = const ColorFilter.mode(Color(0xFFFF7A3A), BlendMode.srcIn);
 
   void clear() {
     for (final p in _flying) {
-      p.image?.dispose();
+      p.dispose();
     }
     _flying.clear();
     _pending.clear();

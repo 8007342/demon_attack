@@ -1646,6 +1646,9 @@ class DemonScene extends FlameGame {
 
   /// The carrier's front pass: the prow, deck, gates and core door.
   void _carrierFront(Canvas c, Carrier b) {
+    // --- boss-destruction: nothing of the hull until its art is in (its
+    // engines, gates and field drew over an empty hull for a moment).
+    if (armada.heroLoading && !armada.anyReady) return;
     c.save();
     _carrierArrival(c, b, effects: true);
     ascent.grow(c, b, bossDirector); // --- boss-ascent
@@ -1685,7 +1688,8 @@ class DemonScene extends FlameGame {
       );
       _carrierTurretBarrels(c, b);
       armada.paintRcs(c, Offset(b.x, b.y), carrierBank, model.visualClock);
-    } else {
+    } else if (!armada.heroLoading) {
+      // --- boss-destruction: no stand-in while the hero art loads.
       sprite(
         c,
         CombatAtlas.fallbackRow,

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:demon_attack/game/boss_painter.dart';
 import 'package:demon_attack/game/boss_rig_hero_atlas.dart';
 import 'package:demon_attack/game/boss_rig_parts.dart';
@@ -95,6 +97,21 @@ void main() {
             if (!ids.contains(p.id)) p.id,
         ];
         expect(missing, isEmpty, reason: key);
+      }
+    });
+
+    // --- boss-destruction: page names are Flame-relative (assets/images/
+    // is prefixed by the loader); a wrong name failed every load silently.
+    test('every rig page is an asset under assets/images/', () {
+      for (final h in BossRigHeroAtlas.hulls.values) {
+        for (final page in h.pages) {
+          expect(page.startsWith('assets/'), isFalse, reason: page);
+          expect(
+            File('assets/images/$page').existsSync(),
+            isTrue,
+            reason: page,
+          );
+        }
       }
     });
 

@@ -46,7 +46,7 @@ abstract final class BossRigHeroAtlas {
 const bossRigHeroHulls = <String, BossRigHero>{
   'carrier1-thorn': BossRigHero(
     'carrier1-thorn',
-    ['assets/images/boss-carrier1-thorn-rig-0.png', 'assets/images/boss-carrier1-thorn-rig-1.png', 'assets/images/boss-carrier1-thorn-rig-2.png'],
+    ['boss-carrier1-thorn-rig-0.png', 'boss-carrier1-thorn-rig-1.png', 'boss-carrier1-thorn-rig-2.png'],
     [
       BossRigHeroLayer('carapace.spikes#0', 1, 1477, 1987, 91, 24, 290.29, -119.44, 2.00),
       BossRigHeroLayer('carapace.spikes#1', 1, 1569, 1987, 89, 24, 274.94, -176.16, 2.00),
@@ -132,7 +132,7 @@ const bossRigHeroHulls = <String, BossRigHero>{
   ),
   'carrier5-thorn': BossRigHero(
     'carrier5-thorn',
-    ['assets/images/boss-carrier5-thorn-rig-0.png', 'assets/images/boss-carrier5-thorn-rig-1.png', 'assets/images/boss-carrier5-thorn-rig-2.png'],
+    ['boss-carrier5-thorn-rig-0.png', 'boss-carrier5-thorn-rig-1.png', 'boss-carrier5-thorn-rig-2.png'],
     [
       BossRigHeroLayer('carapace.spikes#0', 2, 1543, 1219, 119, 33, 383.46, -157.71, 2.00),
       BossRigHeroLayer('carapace.spikes#1', 2, 1663, 1219, 118, 33, 362.77, -232.78, 2.00),
