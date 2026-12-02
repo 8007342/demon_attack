@@ -85,6 +85,19 @@ void main() {
       }
     });
 
+    // --- boss-debris-edges: a part without its own layer would fly as a
+    // rectangular crop of the hull (a boxy chunk with its neighbours).
+    test('every breakaway part of a rig hull has its own layer', () {
+      for (final MapEntry(:key, :value) in BossRigHeroAtlas.hulls.entries) {
+        final ids = {for (final l in value.layers) l.id, ...value.hidden};
+        final missing = [
+          for (final p in bossRigParts[key]!)
+            if (!ids.contains(p.id)) p.id,
+        ];
+        expect(missing, isEmpty, reason: key);
+      }
+    });
+
     test('the console marks a rig hull and the painter keys its art', () {
       for (final key in BossRigHeroAtlas.hulls.keys) {
         final assets = BossPainter.assetsOf('$key${BossPainter.rigSuffix}');

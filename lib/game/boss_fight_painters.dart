@@ -16,13 +16,17 @@ import 'model.dart';
 
 /// A part in flight (world units).
 class _Piece {
-  _Piece(this.part, this.image, this.src);
+  _Piece(this.part, this.image, this.src, [this.dst]);
   final BossDebrisPart part;
 
   /// A clone of the hull art it was cropped from (disposed with it), and
-  /// the source pixels; null draws a plain shard.
+  /// the source pixels; null draws nothing (boss-debris-edges).
   final ui.Image? image;
   final Rect? src;
+
+  /// --- boss-debris-edges: where the pixels sit around the piece's centre
+  /// (a rig layer's own trimmed sprite rect); null: the part's rect.
+  final Rect? dst;
   double x = 0, y = 0, vx = 0, vy = 0, spin = 0, rotation = 0, age = 0;
   static const life = 2.4;
   double get progress => (age / life).clamp(0.0, 1.0);
@@ -151,6 +155,16 @@ class BossDebrisLayer {
     final layer = part.layer == null || !armada.rigReady
         ? null
         : armada.rigLayer(part.layer!);
+    // --- boss-debris-edges: a rig piece hidden in this view (occluded) is
+    // not on the hull, so nothing flies: never a rectangular crop of the
+    // hull at its place (a boxy chunk of whatever covers it).
+    if (layer == null &&
+        part.layer != null &&
+        armada.rigReady &&
+        armada.rigHero!.hidden.contains(part.layer)) {
+      return;
+    }
+    Rect? dst;
     if (layer != null) {
       image = armada.rigPages![layer.page].clone();
       src = Rect.fromLTWH(
@@ -158,6 +172,14 @@ class BossDebrisLayer {
         layer.y.toDouble(),
         layer.w.toDouble(),
         layer.h.toDouble(),
+      );
+      // --- boss-debris-edges: the sprite's own (trimmed) rect, placed where
+      // the hull drew it, so the piece leaves without a jump or a stretch.
+      dst = Rect.fromLTWH(
+        layer.dx - cx,
+        layer.dy - cy,
+        layer.w / layer.ppu,
+        layer.h / layer.ppu,
       );
       armada.hideRigLayer(layer.id);
     } else if (comp != null) {
@@ -177,7 +199,7 @@ class BossDebrisLayer {
     final h = (part.id.hashCode & 0xFFFF) / 0xFFFF;
     final side = cx == 0 ? (h < .5 ? -1.0 : 1.0) : cx.sign;
     final heft = part.size.clamp(.5, 2.0);
-    final p = _Piece(part, image, src)
+    final p = _Piece(part, image, src, dst)
       ..x = b.x + at.dx
       ..y = b.y + at.dy
       ..vx = side * (14 + 34 * h) / heft
@@ -196,11 +218,13 @@ class BossDebrisLayer {
       final scale = 1 - .45 * k;
       final alpha = 1 - ((k - .6) / .4).clamp(0.0, 1.0);
       if (alpha <= 0) continue;
-      final dst = Rect.fromCenter(
-        center: Offset.zero,
-        width: r.width,
-        height: r.height,
-      );
+      final dst =
+          p.dst ??
+          Rect.fromCenter(
+            center: Offset.zero,
+            width: r.width,
+            height: r.height,
+          );
       c.save();
       c.translate(p.x, p.y);
       c.rotate(p.rotation);
@@ -211,43 +235,29 @@ class BossDebrisLayer {
           ..color = Color.fromRGBO(255, 255, 255, alpha)
           ..colorFilter = null;
         c.drawImageRect(img, src, dst, _paint);
-      } else {
-        _shard(c, dst, alpha);
       }
-      // The torn edge glows a moment (none with the calm look).
-      if (!calm && p.age < .5) {
-        c.drawRect(
-          dst.deflate(1),
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 1.5
-            ..color = const Color(0xFFFF7A3A)
-                .withValues(alpha: alpha * (1 - p.age / .5) * .8),
+      // --- boss-debris-edges: a piece with no pixels draws nothing. The old
+      // placeholder shard (a filled quad with a light outline) read as a
+      // wire frame at the collapse (operator 2026-12-02).
+      // The torn piece glows a moment (none with the calm look).
+      // --- boss-debris-edges: the glow is the piece's own pixels tinted
+      // ember and added on top, so it follows the sprite's shape; never a
+      // rectangle around it (that read as a wire frame, operator 2026-12-02).
+      if (!calm && p.age < .5 && img != null && src != null && p.dst != null) {
+        _glow.colorFilter = ColorFilter.mode(
+          const Color(0xFFFF7A3A)
+              .withValues(alpha: alpha * (1 - p.age / .5) * .55),
+          BlendMode.srcIn,
         );
+        c.drawImageRect(img, src, dst, _glow);
       }
       c.restore();
     }
   }
 
-  void _shard(Canvas c, Rect r, double alpha) {
-    final path = Path()
-      ..moveTo(r.left, r.top + r.height * .3)
-      ..lineTo(r.left + r.width * .6, r.top)
-      ..lineTo(r.right, r.top + r.height * .55)
-      ..lineTo(r.left + r.width * .45, r.bottom)
-      ..close();
-    c.drawPath(
-      path,
-      Paint()..color = const Color(0xFF2A2230).withValues(alpha: alpha),
-    );
-    c.drawPath(
-      path,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1
-        ..color = const Color(0xFF9C8E74).withValues(alpha: alpha * .8),
-    );
-  }
+  final Paint _glow = Paint()
+    ..blendMode = BlendMode.plus
+    ..filterQuality = FilterQuality.low;
 
   void clear() {
     for (final p in _flying) {
