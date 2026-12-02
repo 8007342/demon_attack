@@ -916,3 +916,62 @@ route 4 362.29 → 362.04. Easy route 2 is identical (85.29: no bearers there), 
   pilot dodges the nearest shot, so a led spear is as often dodged as an unled one. The gap between the two runs is
   about the size of the effect itself, so neither is a real fix. Kept: **lead 0** (aim at where the ship is), the
   fairer read (a player who moves dodges it), and the bearers slightly softer than the hunters they replace.
+
+## Boss challenge (2026-12-02, change `boss-challenge`): the carrier made harder again on purpose
+
+The operator (2026-12-02): "The boss is now a bit too fragile … the hatches were hard to hit, the main hatch would
+only take damage when opened … we might need to restore the force shield for the boss, we can reduce the demon
+spawning rate". A **deliberate balance change** back toward the fight before carrier-hatches
+(`openspec/changes/boss-challenge/design.md`). Before is `game` 5fc38f4b; after is `work/boss-challenge` at
+COMMIT_PENDING.
+
+**The levers** (`lib/game/carrier_hatches.dart`):
+
+| Lever | Before | After |
+|---|---|---|
+| Core force field (share of the old shield; Easy, Normal, Hard) | none (the field path was unreachable) | .3, .3, .3: Easy 11/16/22/28/34, Normal and Hard 14/20/28/35/42 HP by tour |
+| Core door: hit from openness, half-width | 0.4, 24 × openness | 0.6, 14 × openness |
+| Hatch hit radii (field, hull) | 24, 16 | 18, 12 |
+| Fight flock interval | carrier-v3's | × 1.35, and a 3 s relax beat after a hatch falls or the core field breaks |
+
+Hatch pools (Easy 16, 24, 36, 42, 48; Normal 20, 28, 42, 48, 56; Hard 24, 32, 42, 54, 64), core HP, glide, fan rate,
+flock sizes and caps are unchanged; `Carrier.rage` ignores the core field, so the carrier moves as before.
+
+**The carrier** (`test/boss_fairness_test.dart`, `dart run test/support/boss_fairness.dart`; 6 seeds × 5 tours, lives
+refilled, 240 s cap per carrier):
+
+| Difficulty | Expert s | vs pre-hatches (dde01449) | Expert lives | vs pre-hatches | Naive kill share |
+|---|---|---|---|---|---|
+| Easy | 367.0 → 469.1 (+27.8 %) | 476.7: −1.6 % | 53.83 → 72.33 (+34.4 %) | 72.67: −0.5 % | 1.0 → 1.0 |
+| Normal | 538.6 → 678.3 (+25.9 %) | 689.3: −1.6 % | 86.17 → 111.17 (+29.0 %) | 111.83: −0.6 % | 1.0 → 0.733 |
+| Hard | 572.2 → 726.7 (+27.0 %) | 666.0: +9.1 % | 93.17 → 118.83 (+27.5 %) | 109.83: +8.2 % | 0.933 → 0.633 |
+
+The expert's kill share within the cap fell from 1.0 / 0.967 / 0.967 to 1.0 / 0.833 / 0.867: the late tours' carriers
+are long fights, so the Normal and Hard seconds are lower bounds.
+
+**Boss endurance** (`test/boss_endurance_test.dart`, 16 campaigns, the protected pilot):
+
+| Difficulty | Seconds | Hits the carrier takes |
+|---|---|---|
+| Easy | 184.90 → 236.16 (+27.7 %) | 391.6 → 516.9 |
+| Normal | 265.15 → 339.36 (+28.0 %) | 592.3 → 764.5 |
+| Hard | 289.62 → 372.55 (+28.6 %) | 676.0 → 851.8 |
+
+(The "before" column is this branch's base measured with the test's own pilot; the test's old baseline,
+183.85 / 277.84 / 300.83 s, dates from carrier-hatches.) This pilot never loses a life, so it stays 33 / 19 / 15 %
+under pre-hatches (352.64 / 417.29 / 436.03 s).
+- The test's `baseline` now holds the after values (±5 % pooled, ±10 % each from here on). The carrier-hatches
+  values are kept as `hatchesEra` (≥ 1.15 × required) and `preHatches` is a ceiling (≤ 1.0 ×), replacing the
+  "≥ 20 % faster than pre-hatches" assertion.
+- `test/boss_fairness_test.dart`'s carrier-hatches bands ("easier by 25 / 20 / 10 %") are replaced: the expert within
+  −10 … +15 % of pre-hatches in seconds and lives and ≥ 1.15 × carrier-hatches; the naive kill share ≥ 0.95 / 0.65 /
+  0.55.
+
+**Tuning path** (expert seconds): field shares .3 / .35 / .4 gave 492.6 / 709.8 / 782.7 (Hard +17.5 % over
+pre-hatches, naive Hard 0.567); .3 / .3 / .25 gave 492.6 / 732.3 / 699.1 but Hard's field fell below Normal's; a
+first draft counted the field in `rage` and slowed the carrier (it failed `boss_director_test`'s take-off framing,
+zoom 0.802 > 0.8). Seed noise on the harness is about ±5 %.
+
+**The other gates.** The 318-wave defence budgets (`tools/analyze_difficulty.dart`) and the ordinary-wave profiler
+read no carrier constant. `campaign_playtest`, `difficulty_calibration`, `perspective_difficulty` and
+`sentinel_rush_fairness` pass unchanged (full `flutter test`, this branch).

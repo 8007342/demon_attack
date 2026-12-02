@@ -19,20 +19,28 @@ const seeds = [
 ];
 
 /// Mean carrier seconds and hits per campaign (sum of the five carriers).
-/// Seconds as measured with carrier-hatches (the boss made easier on
-/// purpose, design §A11; plan/calibration-current.md, "Carrier hatches").
-/// Hits re-measured with fire-rate-tune: the carrier has fewer hit points
-/// for the slower gun, so it takes fewer hits by construction (was 483.9,
-/// 790.8, 921.1; plan/calibration-current.md, "Fire-rate tune"). Later
-/// changes stay within 5 % pooled and 10 % per difficulty of these.
+/// boss-challenge (the boss made harder again on purpose: the core's force
+/// field, the narrower door, smaller hatches, fewer flocks;
+/// plan/calibration-current.md, "Boss challenge"). Later changes stay
+/// within 5 % pooled and 10 % per difficulty of these.
 const baseline = <String, ({double seconds, double hits})>{
-  'easy': (seconds: 183.85, hits: 380.8),
-  'normal': (seconds: 277.84, hits: 581.9),
-  'hard': (seconds: 300.83, hits: 696.3),
+  'easy': (seconds: 236.16, hits: 516.9),
+  'normal': (seconds: 339.36, hits: 764.5),
+  'hard': (seconds: 372.55, hits: 851.8),
 };
 
-/// Before carrier-hatches (`game` dde01449, the same harness): the easier
-/// boss must stay at least 20 % faster to kill on every difficulty.
+/// The carrier-hatches fight as fire-rate-tune left it (`game` 5fc38f4b,
+/// the same harness), which the operator found too easy: the carrier must
+/// stay at least 15 % slower to kill on every difficulty.
+const hatchesEra = <String, ({double seconds, double hits})>{
+  'easy': (seconds: 184.90, hits: 391.6),
+  'normal': (seconds: 265.15, hits: 592.3),
+  'hard': (seconds: 289.62, hits: 676.0),
+};
+
+/// Before carrier-hatches (`game` dde01449, the same harness): this pilot
+/// never loses a life, so the hatches' structure still kills faster than
+/// that; the carrier must not take longer than it did then.
 const preHatches = <String, ({double seconds, double hits})>{
   'easy': (seconds: 352.64, hits: 932.3),
   'normal': (seconds: 417.29, hits: 1211.7),
@@ -105,9 +113,14 @@ void main() {
       );
       _measured[difficulty.name] = (seconds: seconds, hits: hits);
       expect(
+        seconds / hatchesEra[difficulty.name]!.seconds,
+        greaterThanOrEqualTo(1.15),
+        reason: 'boss-challenge: harder than the carrier-hatches fight',
+      );
+      expect(
         seconds / preHatches[difficulty.name]!.seconds,
-        lessThanOrEqualTo(.8),
-        reason: 'carrier-hatches: easier than before the hatches',
+        lessThanOrEqualTo(1.0),
+        reason: 'boss-challenge: no longer than before the hatches',
       );
       final base = baseline[difficulty.name]!;
       expect((seconds / base.seconds - 1).abs(), lessThanOrEqualTo(.10),
