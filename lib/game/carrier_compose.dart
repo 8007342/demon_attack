@@ -25,6 +25,7 @@ class CarrierCompositeLayer {
     this.flip = false,
     this.height = 0,
     this.stump = false,
+    this.scorch = 0,
   });
   final int page;
   final ui.Rect src, dst;
@@ -33,6 +34,10 @@ class CarrierCompositeLayer {
 
   /// A torn-away module the art still draws at this stage: charred.
   final bool stump;
+
+  /// --- boss-destruction: a layer laid bare (the armour over it fell):
+  /// charred by this much (0..1), lighter than a stump.
+  final double scorch;
 
   /// The destination rect in hull-local units after the flip.
   ui.Rect get placed =>
@@ -82,6 +87,7 @@ class CarrierComposer {
   static const ppu = 2.0;
 
   static const _char = ui.Color(0xFF140A0C);
+  static const _scorch = ui.Color(0xFF24100C); // burnt, a little warm
 
   /// Composes [layers] (in draw order) from [pages] over [rect] at [ppu].
   /// [char]: a warm char over the hull's own pixels (the wreck's last
@@ -110,12 +116,23 @@ class CarrierComposer {
     final full = rect.inflate(2);
     if (char > 0 || feather > 0) c.saveLayer(full, ui.Paint());
     for (final l in layers) {
+      final scorched = !l.stump && l.scorch > 0;
       if (l.stump) c.saveLayer(full, stump);
+      if (scorched) {
+        c.saveLayer(
+          full,
+          ui.Paint()
+            ..colorFilter = ui.ColorFilter.mode(
+              _scorch.withValues(alpha: l.scorch.clamp(0.0, 1.0)),
+              ui.BlendMode.srcATop,
+            ),
+        );
+      }
       c.save();
       if (l.flip) c.scale(-1, 1);
       c.drawImageRect(pages[l.page], l.src, l.dst, paint);
       c.restore();
-      if (l.stump) c.restore();
+      if (l.stump || scorched) c.restore();
     }
     if (char > 0) {
       c.drawRect(

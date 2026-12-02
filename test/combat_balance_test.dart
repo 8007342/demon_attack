@@ -221,10 +221,11 @@ void main() {
     expect(model.hitBoss(boss.x - Carrier.sideHatchOffset), isFalse);
     expect(boss.core, 24);
     boss.door = 1.0;
-    // 24 × openness (was 12; carrier-hatches §A11).
-    expect(model.hitBoss(boss.x + 23), isTrue);
+    // 14 × openness (boss-challenge §2.2; carrier-hatches had 24, before
+    // it 12).
+    expect(model.hitBoss(boss.x + 13), isTrue);
     expect(boss.core, 23);
-    expect(model.hitBoss(boss.x + 25), isFalse);
+    expect(model.hitBoss(boss.x + 15), isFalse);
 
   });
 }

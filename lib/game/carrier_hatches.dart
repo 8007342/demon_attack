@@ -57,7 +57,9 @@ abstract final class CarrierHatches {
   static const coreTier = 99;
 
   /// Hit radii (units): a hatch's field, then its hull (design §A3).
-  static const fieldRadius = 24.0, hullRadius = 16.0;
+  /// boss-challenge (design §2.3): smaller, so a hatch must be led (were
+  /// 24 and 16, carrier-hatches).
+  static const fieldRadius = 18.0, hullRadius = 12.0;
 
   /// The armour band at the vulnerable tier's row: a shot crossing it
   /// within this half-width of the carrier's centre sparks off.
@@ -83,8 +85,9 @@ abstract final class CarrierHatches {
   /// The carrier's fan-attack rate per difficulty (lever 5, §A11).
   static const fanShares = [.7, .85, .75];
 
-  /// The core door's openness from which it takes hits (was 0.6).
-  static const coreOpenAt = .4;
+  /// The core door's openness from which it takes hits (boss-challenge
+  /// §2.2: 0.6 again, as before carrier-hatches; carrier-hatches had 0.4).
+  static const coreOpenAt = .6;
 
   /// A destroyed hatch has fallen when its break-up is done (§B4).
   static const fallSeconds = 1.2;
@@ -95,8 +98,25 @@ abstract final class CarrierHatches {
   /// The lateral glide's phase-rate factor per chapter (§A5).
   static const hatchGlide = .25, transformGlide = .25, coreGlide = .4;
 
-  /// The core door's hit half-width per unit of openness (was 12).
-  static const coreWindow = 24.0;
+  /// The core door's hit half-width per unit of openness (boss-challenge
+  /// §2.2: 14; carrier-hatches had 24, before it 12).
+  static const coreWindow = 14.0;
+
+  /// boss-challenge §2.1: the core's force field, raised when the
+  /// transformation ends; the core takes no hit until it is broken. Its HP
+  /// is this share of the old hull-wide shield ([DifficultyPolicy
+  /// .bossShieldForRoute]), per difficulty (easy, normal, hard).
+  static const coreFieldShares = [.3, .3, .3];
+
+  /// The core field's HP from the old shield [shieldMax] (at least
+  /// [minLayer]).
+  static int coreFieldOf(int shieldMax, {int difficulty = 1}) =>
+      math.max(minLayer, (coreFieldShares[difficulty] * shieldMax).round());
+
+  /// boss-challenge §2.4 (Booth's relax): the fight's flock interval is
+  /// this many times today's, and after a hatch is destroyed or the core
+  /// field breaks the next flock waits at least [relaxSeconds].
+  static const flockSpacing = 1.35, relaxSeconds = 3.0;
 
   /// The core door (the lower, delicate hatch).
   static const core = CarrierHatch(

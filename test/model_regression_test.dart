@@ -76,15 +76,18 @@ void main() {
     final boss = Carrier(0);
     model.boss = boss;
     final core = boss.core;
-    for (var hit = 0; hit < boss.shieldMax; hit++) {
+    // The hatches, then (boss-challenge §2.1) the core's force field.
+    for (var hit = 0; hit < 1000 && boss.shield > 0; hit++) {
       expect(model.hitBoss(boss.x + 70), isTrue);
     }
     expect(boss.shield, 0);
     expect(boss.core, core);
     boss.door = 0;
     expect(model.hitBoss(boss.x), isFalse);
+    boss.door = .55; // boss-challenge §2.2: shut below 0.6 open
+    expect(model.hitBoss(boss.x), isFalse);
     boss.door = 1;
-    expect(model.hitBoss(boss.x + 26), isFalse); // the 24-unit core window
+    expect(model.hitBoss(boss.x + 16), isFalse); // the 14-unit core window
     expect(model.hitBoss(boss.x), isTrue);
     expect(boss.core, core - 1);
   });

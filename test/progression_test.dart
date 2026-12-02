@@ -250,7 +250,16 @@ void main() {
       for (var hit = 0; hit < 20; hit++) {
         expect(model.hitBoss(boss.x), isTrue);
         expect(boss.core, 9);
-        expect(boss.shield, 19 - hit);
+        expect(boss.shield, hit < 19 ? 19 - hit : boss.coreFieldMax);
+      }
+      // boss-challenge §2.1: the core's force field (0.3 × 48) rises with
+      // the exposed door and takes every hit, door open or shut, first.
+      expect(boss.shieldMax, 14);
+      for (var hit = 0; hit < 14; hit++) {
+        boss.door = hit.isEven ? 0 : 1;
+        expect(model.hitBoss(boss.x + 60), isTrue);
+        expect(boss.core, 9);
+        expect(boss.shield, 13 - hit);
       }
       boss.door = 0;
       boss.sideDoorLeft = 0;

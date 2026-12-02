@@ -1646,6 +1646,9 @@ class DemonScene extends FlameGame {
 
   /// The carrier's front pass: the prow, deck, gates and core door.
   void _carrierFront(Canvas c, Carrier b) {
+    // --- boss-destruction: nothing of the hull until its art is in (its
+    // engines, gates and field drew over an empty hull for a moment).
+    if (armada.heroLoading && !armada.anyReady) return;
     c.save();
     _carrierArrival(c, b, effects: true);
     ascent.grow(c, b, bossDirector); // --- boss-ascent
@@ -1685,7 +1688,8 @@ class DemonScene extends FlameGame {
       );
       _carrierTurretBarrels(c, b);
       armada.paintRcs(c, Offset(b.x, b.y), carrierBank, model.visualClock);
-    } else {
+    } else if (!armada.heroLoading) {
+      // --- boss-destruction: no stand-in while the hero art loads.
       sprite(
         c,
         CombatAtlas.fallbackRow,
@@ -1747,6 +1751,21 @@ class DemonScene extends FlameGame {
     // prow. Without a distance map, today's arc.
     // --- carrier-hatches §A3–§A5: no hull-wide field any more; the core
     // door (the tusk-framed slot, its shutter and the lead pip).
+    // --- boss-challenge §2.1: the core chapter's force field is back: its
+    // front lip over the prow (the membrane, else today's arc).
+    if (b.fightReady && b.chapter == CarrierChapter.core) {
+      final membrane =
+          armada.carrier &&
+          carrierV3.paintField(
+            c,
+            b,
+            armada,
+            bossDirector,
+            lip: true,
+            reduced: sectors.flyover.reducedMotion,
+          );
+      if (b.coreFieldUp && !membrane) _coreFieldArc(c, b);
+    }
     if (b.fightReady) {
       hatchPainter.paintCore(
         c,
@@ -1787,6 +1806,45 @@ class DemonScene extends FlameGame {
       final x = b.x + (i / 11 - .5) * 1.5 * b.forceFieldHalfWidth;
       final at = Offset(x, b.forceFieldSurfaceY(x));
       insignia.cell(at, fx.bossCellState(i, on[i], at), size: 1.5);
+    }
+  }
+
+  /// --- boss-challenge §2.1: the core field without a membrane map: the
+  /// pre-hatches pixel arc on [Carrier.forceFieldSurfaceY], dimming and
+  /// flickering as it wears (alien-insignia's force-shield cyan family).
+  void _coreFieldArc(Canvas c, Carrier b) {
+    final strength = (b.shield / math.max(1, b.shieldMax)).clamp(0.0, 1.0);
+    final Color color;
+    if (strength > .6) {
+      color = InsigniaPainter.rimCyan;
+    } else if (strength > .25) {
+      color = const Color(0xFF3FC4DC);
+    } else {
+      final flicker = (math.sin(model.visualClock * 24) + 1) * .5;
+      color = Color.lerp(
+        const Color(0xFF1C6F86),
+        InsigniaPainter.rimCyan,
+        flicker,
+      )!;
+    }
+    final paint = Paint()..isAntiAlias = false;
+    for (var o = 0.0; o <= b.forceFieldHalfWidth; o += 2) {
+      for (final side in const [-1.0, 1.0]) {
+        final x = b.x + side * o;
+        final y = b.forceFieldSurfaceY(x).roundToDouble();
+        paint.color = color.withValues(alpha: .65 + strength * .3);
+        c.drawRect(
+          Rect.fromLTWH((x - 1).roundToDouble(), y, 2, strength > .5 ? 3 : 2),
+          paint,
+        );
+        if (strength > .25) {
+          paint.color = violet.withValues(alpha: .22 + strength * .2);
+          c.drawRect(
+            Rect.fromLTWH((x - 1).roundToDouble(), y - 4, 2, 2),
+            paint,
+          );
+        }
+      }
     }
   }
 
@@ -2022,6 +2080,18 @@ class DemonScene extends FlameGame {
           stage: armada.lastStage,
         );
         if (b.fightReady) {
+          // --- boss-challenge §2.1: the core field's membrane (core
+          // chapter only; the hatches carry their own fields before it).
+          if (b.chapter == CarrierChapter.core) {
+            carrierV3.paintField(
+              c,
+              b,
+              armada,
+              bossDirector,
+              lip: false,
+              reduced: sectors.flyover.reducedMotion,
+            );
+          }
           // --- carrier-hatches §A3: the upper hatches and their own fields
           // replace the hull-wide membrane.
           hatchPainter.paintHatches(

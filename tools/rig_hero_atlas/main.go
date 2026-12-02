@@ -169,7 +169,7 @@ func build(root, out string) (map[string][]byte, error) {
 				return nil, err
 			}
 			files[name] = b.Bytes()
-			assets = append(assets, name)
+			assets = append(assets, strings.TrimPrefix(name, "assets/images/")) // Flame-relative, like BossHeroHull.pages
 		}
 		fmt.Fprintf(&dart, "  '%s': BossRigHero(\n    '%s',\n    [%s],\n    [\n", r.Hull, r.Hull, quoteAll(assets))
 		for _, s := range sprites {
