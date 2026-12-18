@@ -95,6 +95,16 @@ abstract final class GroundTuning {
   static const creepSpeed = 30.0; // while in range
   static const leaveZ = 120.0; // y ~ 677: well below the screen
 
+  // --- ground war: near-band linger and retreat. A unit that reaches the
+  // bottom of the plane no longer vanishes at leaveZ: it slows to a near
+  // stop at the linger line, fires at the player for a few seconds, then
+  // retreats up the plane toward the horizon. It is only spent once it has
+  // receded into the horizon fog.
+  static const lingerZ = 235.0; // y ~ 445: slow to a near stop here
+  static const lingerCreep = 6.0; // texels/s while lingering (vs creepSpeed)
+  static const lingerSeconds = 4.0; // trade fire this long, then retreat
+  static const retreatSpeed = 130.0; // texels/s back up the plane
+
   /// Sprite scale relative to the landmarks' texel size.
   static const unitScale = 1.25;
   static const unitWidthTexels = 28.0;
@@ -275,12 +285,21 @@ class GroundFront {
     skirmish: s,
   );
 
-  static GroundFront of(Difficulty d, {required int route, required int sector}) =>
-      _threat(d, route: route, sector: sector).withSkirmish(
-        SkirmishFront.of(d, route: route, sector: sector),
-      );
+  static GroundFront of(
+    Difficulty d, {
+    required int route,
+    required int sector,
+  }) => _threat(
+    d,
+    route: route,
+    sector: sector,
+  ).withSkirmish(SkirmishFront.of(d, route: route, sector: sector));
 
-  static GroundFront _threat(Difficulty d, {required int route, required int sector}) {
+  static GroundFront _threat(
+    Difficulty d, {
+    required int route,
+    required int sector,
+  }) {
     if (sector < 1 ||
         sector > 4 ||
         const bool.fromEnvironment('GROUND_WAR_DISABLED')) {
@@ -379,6 +398,13 @@ class GroundUnit {
   double wreckAge = 0;
   GroundAlly? ally;
 
+  // --- ground war: near-band linger and retreat.
+  /// Seconds spent in the near band trading fire (0 while approaching).
+  double lingerAge = 0;
+
+  /// It has finished lingering and is falling back up the plane.
+  bool retreating = false;
+
   // --- ground war v4: mixed forces, skirmishes, full-width manoeuvre.
   GroundForce force = GroundForce.vehicle;
 
@@ -437,10 +463,10 @@ class GroundUnit {
   double get threat => skirmish
       ? -10000 + (GroundTuning.spawnZ - z)
       : (brokeThrough ? 8000 : 0) +
-      (threatening ? 6000 : 0) +
-      (telegraphing ? 4000 - telegraph * 100 : 0) +
-      (inRange && shotsLeft > 0 ? 2000 - cooldown * 100 : 0) +
-      (GroundTuning.spawnZ - z);
+            (threatening ? 6000 : 0) +
+            (telegraphing ? 4000 - telegraph * 100 : 0) +
+            (inRange && shotsLeft > 0 ? 2000 - cooldown * 100 : 0) +
+            (GroundTuning.spawnZ - z);
 }
 
 /// An allied human ground unit fighting a demon unit. Ambient: it never
@@ -491,8 +517,12 @@ class GroundAlly {
 
   GroundPlace get place => lx == null
       ? GroundPlacement.place(side, across, z, GroundTuning.allyWidthTexels)
-      : GroundPlacement.placeAt(lx!, z, GroundV4Tuning.width(force, ally: true),
-          scale: GroundV4Tuning.allyScale);
+      : GroundPlacement.placeAt(
+          lx!,
+          z,
+          GroundV4Tuning.width(force, ally: true),
+          scale: GroundV4Tuning.allyScale,
+        );
   double get scale => place.scale;
   double get width => place.width;
   // --- terrain: the relief pose, when the flyover provides one.
@@ -509,8 +539,14 @@ class GroundAlly {
 /// Short-lived skirmish fire between a demon unit and an ally (visual; the
 /// demon's tracer is what wears the ally down).
 class GroundTracer {
-  GroundTracer(this.fromX, this.fromY, this.toX, this.toY,
-      {this.friendly = false, this.kind = bolt});
+  GroundTracer(
+    this.fromX,
+    this.fromY,
+    this.toX,
+    this.toY, {
+    this.friendly = false,
+    this.kind = bolt,
+  });
   final double fromX, fromY, toX, toY;
   final bool friendly;
   double age = 0;
@@ -545,7 +581,9 @@ class GroundMissile {
   double xAt(double t) => x0 + (targetX - x0) * t;
   double yAt(double t) {
     if (t <= 1) {
-      return y0 + (targetY - y0) * t - GroundTuning.missileArc * math.sin(math.pi * t);
+      return y0 +
+          (targetY - y0) * t -
+          GroundTuning.missileArc * math.sin(math.pi * t);
     }
     // Past the plane it keeps its final heading (no tracking).
     final vy = (targetY - y0) + GroundTuning.missileArc * math.pi;
@@ -615,9 +653,8 @@ class HomingMissile {
   bool get toGround => groundFlight != null;
 
   /// 0 at launch, 1 at impact (ground flight only).
-  double get groundProgress => toGround
-      ? (groundAge / groundFlight!).clamp(0.0, 1.0)
-      : 0;
+  double get groundProgress =>
+      toGround ? (groundAge / groundFlight!).clamp(0.0, 1.0) : 0;
 
   /// Drawn scale relative to the ship's depth: 1 at launch, smaller as the
   /// missile flies into the distance.
@@ -669,8 +706,13 @@ class GroundPose {
 
 /// Installed by the scene as [GroundWar.relief]; null keeps flat ground.
 abstract interface class GroundRelief {
-  GroundPose place(int side, double across, double width, double z,
-      {bool ally = false});
+  GroundPose place(
+    int side,
+    double across,
+    double width,
+    double z, {
+    bool ally = false,
+  });
 
   // --- ground war v4: full-width placement and route costs.
   GroundPose placeAt(double x, double z);
@@ -730,6 +772,7 @@ class GroundWar {
   /// (counted even while invulnerable: "would-be hits").
   final List<int> breakthroughsBySector = List.filled(5, 0);
   final List<int> impactsBySector = List.filled(5, 0);
+
   /// Sector 2 near misses (per sector index) and this level's breakthrough
   /// guarantee (sectors 3-4).
   final List<int> nearMissesBySector = List.filled(5, 0);
@@ -780,7 +823,8 @@ class GroundWar {
     impactsBySector.fillRange(0, 5, 0);
     nearMissesBySector.fillRange(0, 5, 0);
     alliesSaved = alliesRetreated = alliesEngaged = 0;
-    alliesSavedThisLevel = alliesRetreatedThisLevel = alliesEngagedThisLevel = 0;
+    alliesSavedThisLevel = alliesRetreatedThisLevel = alliesEngagedThisLevel =
+        0;
     wingmatesLost = wingmatesLostThisLevel = 0;
     engagements = 0;
     skirmish
@@ -824,7 +868,8 @@ extension GroundWarSimulation on ArcadeModel {
     if (ground.front.skirmish.active) return _v4NewConvoyAlly(rollIn: rollIn);
     final g = ground;
     final slot = g.allies.where((a) => a.alive && a.side == side).length;
-    final hold = GroundTuning.allyHoldZ +
+    final hold =
+        GroundTuning.allyHoldZ +
         GroundTuning.allyHoldStep * math.min(slot, GroundTuning.alliesPerSide);
     final ally = GroundAlly(
       g.nextId++,
@@ -850,7 +895,8 @@ extension GroundWarSimulation on ArcadeModel {
     final ally = idle ?? _newConvoyAlly(unit.side);
     ally
       ..attacker = unit
-      ..hp = GroundTuning.allyHp // field repairs between skirmishes
+      ..hp = GroundTuning
+          .allyHp // field repairs between skirmishes
       ..announced = false
       ..saved = false
       ..fireLeft = .3;
@@ -912,6 +958,28 @@ extension GroundWarSimulation on ArcadeModel {
         continue;
       }
       if (u.skirmish) continue; // --- ground war v4 (_v4Update)
+      // --- ground war: near-band linger and retreat. A unit that reaches
+      // the bottom of the plane slows to a near stop, fires at the player
+      // for a few seconds, then retreats up the plane toward the horizon
+      // instead of vanishing at leaveZ.
+      if (u.retreating) {
+        u.z += GroundTuning.retreatSpeed * rate * dt;
+        u.fireFlash = math.max(0, u.fireFlash - dt);
+        continue; // no firing while falling back
+      }
+      if (u.z <= GroundTuning.lingerZ) {
+        // It trades whatever shots it has left at the player, then retreats.
+        u.lingerAge += dt;
+        u.z -= GroundTuning.lingerCreep * rate * dt;
+        u.fireFlash = math.max(0, u.fireFlash - dt);
+        if (u.lingerAge >= GroundTuning.lingerSeconds) {
+          u.retreating = true;
+          u.threatening = false; // it is falling back, no longer pressing
+        } else {
+          _updateGroundFire(u, dt * rate);
+        }
+        continue;
+      }
       u.z -= u.z > GroundTuning.fireZ ? speedFar : speedNear;
       u.fireFlash = math.max(0, u.fireFlash - dt);
       if (!ground.front.breakthroughs &&
@@ -944,8 +1012,8 @@ extension GroundWarSimulation on ArcadeModel {
       }
       _predictBreakthrough(u);
       if (u.threatening && !u.warned) {
-        final toFire = (u.z - GroundTuning.fireZ) /
-            (GroundTuning.approachSpeed * rate);
+        final toFire =
+            (u.z - GroundTuning.fireZ) / (GroundTuning.approachSpeed * rate);
         if (toFire <= GroundTuning.warningLead) {
           u.warned = true;
           _groundEvent(GameEventNames.groundBreakthroughWarning, {
@@ -972,9 +1040,16 @@ extension GroundWarSimulation on ArcadeModel {
       t.age += dt;
     }
     ground.tracers.removeWhere((t) => t.age > t.duration);
-    ground.units.removeWhere(
-      (u) => u.z < GroundTuning.leaveZ || (u.destroyed && u.wreckAge > 6),
-    );
+    // --- ground war: near-band linger and retreat. Live units are no
+    // longer removed at leaveZ — they linger in the near band and retreat;
+    // one that has receded into the horizon fog is spent. Wrecks still roll
+    // off the bottom of the plane.
+    ground.units.removeWhere((u) {
+      if (u.destroyed) {
+        return u.z < GroundTuning.leaveZ || u.wreckAge > 6;
+      }
+      return u.retreating && u.z >= GroundTuning.spawnZ;
+    });
     _updateGroundMissiles(dt);
     _updateHomingSalvo(dt);
     _updatePressureMeter(dt);
@@ -1014,7 +1089,8 @@ extension GroundWarSimulation on ArcadeModel {
       u.threatening = false;
       return;
     }
-    final toFire = (u.z - GroundTuning.fireZ) /
+    final toFire =
+        (u.z - GroundTuning.fireZ) /
         (GroundTuning.approachSpeed * policy.hostileRate);
     final ally = u.ally;
     if (ally == null || !ally.alive) {
@@ -1047,7 +1123,8 @@ extension GroundWarSimulation on ArcadeModel {
       if (u.brokeThrough) broken++;
     }
     final progress = (levelClock / (wavesPerLevel * 20.0)).clamp(0.0, 1.0);
-    var target = f.basePressure +
+    var target =
+        f.basePressure +
         .05 * math.min(cycle, 3) +
         .08 * live +
         .12 * threat +
@@ -1077,7 +1154,12 @@ extension GroundWarSimulation on ArcadeModel {
     if (g.liveUnits.where((u) => !u.skirmish).length >= cap) return;
     // One breakthrough at a time: the front holds new arrivals while a
     // broken-through unit can still fire, so slower players aren't swamped.
-    if (g.units.any((u) => u.alive && u.brokeThrough && u.shotsLeft > 0)) return;
+    // A retreating unit has pulled back and does not hold arrivals.
+    if (g.units.any(
+      (u) => u.alive && !u.retreating && u.brokeThrough && u.shotsLeft > 0,
+    )) {
+      return;
+    }
     g.spawnLeft = f.interval / (.7 + .6 * g.pressure);
     g.unitsSpawned++;
     final ordinal = g.ordinal++;
@@ -1155,7 +1237,8 @@ extension GroundWarSimulation on ArcadeModel {
       final toRange = u.z > GroundTuning.fireZ
           ? (u.z - GroundTuning.fireZ) / GroundTuning.approachSpeed
           : 0.0;
-      final fireIn = (math.max(u.cooldown, toRange) + GroundTuning.telegraph) /
+      final fireIn =
+          (math.max(u.cooldown, toRange) + GroundTuning.telegraph) /
           policy.hostileRate;
       if (fireIn <= GroundTuning.fireLead) {
         u.fireWarned = true;
@@ -1214,7 +1297,9 @@ extension GroundWarSimulation on ArcadeModel {
         if (!combat) return;
       }
     }
-    ground.missiles.removeWhere((m) => m.spent || m.y > ArcadeModel.height + 40 || m.t > 2.2);
+    ground.missiles.removeWhere(
+      (m) => m.spent || m.y > ArcadeModel.height + 40 || m.t > 2.2,
+    );
   }
 
   void _updateAllies(double dt) {
@@ -1239,10 +1324,7 @@ extension GroundWarSimulation on ArcadeModel {
                     (foe.skirmish
                         ? GroundV4Tuning.standoff
                         : GroundTuning.allyStandoff))
-                .clamp(
-              a.holdZ,
-              GroundTuning.allyMaxAdvanceZ,
-            )
+                .clamp(a.holdZ, GroundTuning.allyMaxAdvanceZ)
           : a.holdZ;
       final dz = want - a.z;
       // --- ground travel pace: the v4 convoy advances and falls back at
@@ -1250,7 +1332,8 @@ extension GroundWarSimulation on ArcadeModel {
       final pace = a.lx != null && !(engaged && !foe.skirmish)
           ? GroundV4Tuning.skirmishPace
           : 1.0;
-      final speed = pace *
+      final speed =
+          pace *
           (dz > 0
               ? GroundTuning.allyAdvanceSpeed
               : GroundTuning.allyFallBackSpeed);
@@ -1329,7 +1412,8 @@ extension GroundWarSimulation on ArcadeModel {
       ground.unitsKilledByAllies++;
       _adjustStrength(.03);
     } else {
-      score += ((400 + 100 * u.sector) * (cycle + 1) * policy.enemyPoints).round();
+      score += ((400 + 100 * u.sector) * (cycle + 1) * policy.enemyPoints)
+          .round();
       _adjustStrength(.08); // the player's help pushes the allies ahead
     }
     // The explosion, shock ring, debris and scorch are drawn on the ground
@@ -1371,12 +1455,14 @@ extension GroundWarSimulation on ArcadeModel {
 
   /// Rank of an air target (higher first): sentinel > elite > gold > coral
   /// > violet > teal.
-  static int airRank(Demon d) => d.isLarge ? 6 : (d.elite ? 5 : 1 + d.kind.clamp(0, 3));
+  static int airRank(Demon d) =>
+      d.isLarge ? 6 : (d.elite ? 5 : 1 + d.kind.clamp(0, 3));
 
   bool _carrierCoreOpen(Carrier b) =>
       b.shield == 0 &&
       (b.door >= .6 ||
-          (!b.sideHatchesLocked && (b.sideDoorLeft >= .55 || b.sideDoorRight >= .55)));
+          (!b.sideHatchesLocked &&
+              (b.sideDoorLeft >= .55 || b.sideDoorRight >= .55)));
 
   /// Picks the next homing target, or null. Ground units always come first
   /// (most threatening first); otherwise the highest-ranking air target:
@@ -1396,7 +1482,9 @@ extension GroundWarSimulation on ArcadeModel {
     }
     if (bestGround != null) return (bestGround, HomingTargetKind.ground);
     final b = hittableBoss; // boss-grandeur: not while it rises
-    if (b != null && _carrierCoreOpen(b)) return (b, HomingTargetKind.carrierCore);
+    if (b != null && _carrierCoreOpen(b)) {
+      return (b, HomingTargetKind.carrierCore);
+    }
     Demon? bestAir;
     for (final d in demons) {
       if (d.entering || d.y < 0 || d.y > ArcadeModel.shipY - 20) continue;
@@ -1416,7 +1504,9 @@ extension GroundWarSimulation on ArcadeModel {
     if (b != null) {
       return (
         b,
-        b.shield > 0 ? HomingTargetKind.carrierShield : HomingTargetKind.carrierCore,
+        b.shield > 0
+            ? HomingTargetKind.carrierShield
+            : HomingTargetKind.carrierCore,
       );
     }
     return null;
@@ -1515,15 +1605,16 @@ extension GroundWarSimulation on ArcadeModel {
       final pick = pickHomingTarget();
       if (pick == null) return; // hold the salvo until something appears
       final side = salvo.launched.isEven ? -1 : 1;
-      h = HomingMissile(
-        shipX + side * 11.0,
-        ArcadeModel.shipY - 4,
-        side * 50.0,
-        -230,
-        side,
-      )
-        ..target = pick.$1
-        ..kind = pick.$2;
+      h =
+          HomingMissile(
+              shipX + side * 11.0,
+              ArcadeModel.shipY - 4,
+              side * 50.0,
+              -230,
+              side,
+            )
+            ..target = pick.$1
+            ..kind = pick.$2;
       if (pick.$1 case final GroundUnit u) _beginGroundFlight(h, u);
       salvo
         ..active = h
@@ -1638,7 +1729,8 @@ extension GroundWarSimulation on ArcadeModel {
               : (!c.sideHatchesLocked && c.sideDoorRight >= .55)
               ? c.x + Carrier.sideHatchOffset
               : null;
-          if (hatchX == null || !hitBoss(hatchX, damage: GroundTuning.homingAirDamage)) {
+          if (hatchX == null ||
+              !hitBoss(hatchX, damage: GroundTuning.homingAirDamage)) {
             blasts.add(Blast(h.x, h.y));
             events.add('hit');
           }
@@ -1657,12 +1749,15 @@ extension GroundWarSimulation on ArcadeModel {
   // per kill, pity timer, airdrop) and an ordinary pickup otherwise.
   // -------------------------------------------------------------------------
 
-  bool get _homingAvailable =>
-      ground.pickups.isNotEmpty || ground.salvo.busy;
+  bool get _homingAvailable => ground.pickups.isNotEmpty || ground.salvo.busy;
 
-  /// A demon unit is threatening to break through, or has and can still fire.
+  /// A demon unit is threatening to break through, or has and can still
+  /// fire. A retreating unit has pulled back and is not a threat.
   bool get groundBreakthroughThreat => ground.units.any(
-    (u) => u.alive && (u.threatening || (u.brokeThrough && u.shotsLeft > 0)),
+    (u) =>
+        u.alive &&
+        !u.retreating &&
+        (u.threatening || (u.brokeThrough && u.shotsLeft > 0)),
   );
 
   void _updateHomingPity(double dt) {
@@ -1697,8 +1792,12 @@ extension GroundWarSimulation on ArcadeModel {
 
   void _dropHoming(double x, double y) {
     // Offset from a same-kill power pickup so both stay readable.
-    final clash = pickups.any((p) => (p.x - x).abs() < 20 && (p.y - y).abs() < 20);
-    ground.pickups.add(HomingPickup((x + (clash ? 24 : 0)).clamp(20, ArcadeModel.width - 20), y));
+    final clash = pickups.any(
+      (p) => (p.x - x).abs() < 20 && (p.y - y).abs() < 20,
+    );
+    ground.pickups.add(
+      HomingPickup((x + (clash ? 24 : 0)).clamp(20, ArcadeModel.width - 20), y),
+    );
     ground.pityClock = 0;
   }
 

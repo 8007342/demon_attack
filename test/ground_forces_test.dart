@@ -480,6 +480,55 @@ void main() {
       run(m, .3);
       expect(u.alive, isTrue);
     });
+
+    test('a missile persists after its launcher is destroyed', () {
+      final m = arena();
+      m.invulnerable = 100;
+      m.shipX = m.targetX = 300; // far from the launcher: no contact in flight
+      final u = unit(m, GroundTuning.fireZ - 1)..cooldown = 0;
+      run(m, GroundTuning.telegraph + .05);
+      final missile = m.ground.missiles.single;
+      expect(missile.targetX, 300);
+      // The player kills the launcher with a homing missile.
+      _destroy(m, u);
+      expect(u.destroyed, isTrue);
+      // The missile keeps flying its fixed path, independent of the wreck.
+      final x0 = missile.x;
+      run(m, .5);
+      expect(m.ground.missiles, contains(missile));
+      expect(missile.spent, isFalse);
+      expect(missile.age, greaterThan(.5));
+      expect(missile.x, isNot(closeTo(x0, 1e-6)));
+      // It still lands on the x sampled at launch, at the ship's plane.
+      expect(missile.xAt(1), closeTo(300, 1e-9));
+      expect(missile.yAt(1), closeTo(ArcadeModel.shipY, 1e-9));
+    });
+
+    test('a life loss fizzles every missile in flight (the regroup)', () {
+      final m = arena();
+      m.shipX = m.targetX = 320; // nowhere near either missile
+      m.ground.missiles
+        ..add(GroundMissile(60, 330, 180, 1.7, 1)..age = .5)
+        ..add(GroundMissile(90, 330, 200, 1.7, 1)..age = .3);
+      final lives = m.lives;
+      m.hitPlayer();
+      expect(m.lives, lives - 1);
+      expect(m.lifeLossPhase, LifeLossPhase.exploding);
+      run(m, LifeLossTuning.explode + 2 / 60);
+      expect(m.regrouping, isTrue);
+      expect(m.ground.missiles, isEmpty, reason: 'the regroup fizzles them');
+      expect(m.shotFizzles, hasLength(2));
+      final regroup = gameEvents(m).firstWhere((e) => e == GameEventNames.regroupStart);
+      expect(regroup, GameEventNames.regroupStart);
+    });
+
+    test('a wave boundary clears in-flight missiles', () {
+      final m = arena();
+      m.ground.missiles.add(GroundMissile(60, 330, 180, 1.7, 1)..age = .5);
+      m.demons.clear(); // the air wave is done: the next one streams in
+      run(m, .5);
+      expect(m.ground.missiles, isEmpty);
+    });
   });
 
   group('homing missiles', () {

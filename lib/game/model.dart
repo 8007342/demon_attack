@@ -406,8 +406,14 @@ class Blast {
 }
 
 class SupplyCrate {
-  SupplyCrate(this.x, this.y, this.power, {this.maxHp = 3, this.bonus})
-    : hp = maxHp;
+  SupplyCrate(
+    this.x,
+    this.y,
+    this.power, {
+    this.maxHp = 3,
+    this.bonus,
+    this.largeFleetSupply = false,
+  }) : hp = maxHp;
   double x, y;
   final Power power;
 
@@ -417,6 +423,10 @@ class SupplyCrate {
   int hp;
   double vy = 28.0;
   double swingTime = 0.0;
+
+  /// --- large fleet supply: a rare gold-shimmering crate that bursts into
+  /// multiple powerups when broken.
+  final bool largeFleetSupply;
   double hitFlash = 0.0;
   bool get destroyed => hp <= 0;
 }
@@ -661,6 +671,7 @@ class ArcadeModel {
 
   /// --- weather-everywhere: the level's storm, the wind-dive tallies.
   final WeatherRun weatherRun = WeatherRun();
+
   /// --- spear-bearers: the run's bearers (the next birth, fallen bucklers).
   final SpearRun spearRun = SpearRun();
 
@@ -1401,7 +1412,9 @@ class ArcadeModel {
     final blast = s.blastRadius > 0 ? 5.0 : 0.0;
     for (final h in v) {
       final r =
-          (h.field > 0 ? CarrierHatches.fieldRadius : CarrierHatches.hullRadius) +
+          (h.field > 0
+              ? CarrierHatches.fieldRadius
+              : CarrierHatches.hullRadius) +
           blast;
       if ((s.x - (b.x + h.hatch.x)).abs() <= r) {
         s.y = row;
@@ -1512,15 +1525,20 @@ class ArcadeModel {
   /// Queues a presentation event (the director's take-off, climb peak,
   /// surges): it goes into the game event queue and never changes the
   /// simulation.
-  void queuePresentationEvent(String name, [Map<String, Object?> data = const {}]) =>
-      _queueGameEvent(name, {..._carrierEventData, ...data});
+  void queuePresentationEvent(
+    String name, [
+    Map<String, Object?> data = const {},
+  ]) => _queueGameEvent(name, {..._carrierEventData, ...data});
 
   /// Combat seconds of the current loom (0 outside it).
   double loomClock = 0;
 
   /// The boss level's ordinary loom waves are under way (no carrier yet).
   bool get looming =>
-      level == 5 && boss == null && wave < wavesPerLevel && clearedLevel == null;
+      level == 5 &&
+      boss == null &&
+      wave < wavesPerLevel &&
+      clearedLevel == null;
 
   /// The wave that brings the carrier: the boss level's last.
   bool get _bossWave => level == 5 && wave >= wavesPerLevel;
@@ -1547,6 +1565,17 @@ class ArcadeModel {
   final List<HeartPickup> heartPickups = [];
   int lives = 3, score = 0, level = 1, cycle = 0, kills = 0, wave = 1;
   int? clearedLevel;
+
+  // --- encouragement drop: a pity powerup for struggling players.
+  /// Seconds since the last powerup collection (any kind).
+  double timeSinceLastPowerup = 0;
+
+  /// The current backoff threshold (seconds without a powerup before the
+  /// encouragement drop spawns). Starts at 10, grows exponentially to 45.
+  double encouragementBackoff = 10;
+
+  /// Whether an encouragement drop is currently falling (one at a time).
+  bool encouragementDropActive = false;
 
   /// The zero-based route of the campaign's last carrier (five in all).
   static const finalRoute = 4;
@@ -1674,11 +1703,12 @@ class ArcadeModel {
   /// Rapid's volley interval: 8 steps = 0.133 s (was 0.105 s, 6.3 steps).
   static const rapidFireSteps = 8;
 
-  /// A power drops on every this many kills: 5 on route 0 (was 8), 8 after.
+  /// A power drops on every this many kills: 5 on route 0 (was 8), 10 after.
   /// Route 0's 1-2 HP creatures gain nothing from the lighter sentinels
   /// and dive shields, so the slower gun made the opening 4-13 % harder for
   /// the Average pilot; powers a little sooner put it back (design §5.1).
-  static const routeZeroDropEvery = 5, dropEvery = 8;
+  /// Later routes slowed from 8 to 10 to reduce powerup saturation.
+  static const routeZeroDropEvery = 5, dropEvery = 10;
   int get killDropEvery => cycle == 0 ? routeZeroDropEvery : dropEvery;
 
   /// Primary shot speed (u/s): 8 u per model step, a whole number, so the
@@ -1698,8 +1728,7 @@ class ArcadeModel {
   double get fireInterval =>
       math.max(
         1,
-        ((hasPower(Power.rapid) ? rapidFireSteps : fireSteps) *
-                _bonusFireScale)
+        ((hasPower(Power.rapid) ? rapidFireSteps : fireSteps) * _bonusFireScale)
             .round(),
       ) *
       fixedStep;
@@ -1707,7 +1736,6 @@ class ArcadeModel {
   /// [vy] on the hostile speed grid.
   static double hostileVy(double vy) =>
       (vy / hostileSpeedGrid).roundToDouble() * hostileSpeedGrid;
-
 
   /// Left wing muzzle of each wing module, in logical px from the ship centre
   /// (the right muzzle mirrors it). The scene replaces these with the
@@ -1795,6 +1823,10 @@ class ArcadeModel {
     supplyCrates.clear();
     fallingParts.clear();
     crateSpawnTimer = 0.0;
+    // --- encouragement drop: reset the pity timer.
+    timeSinceLastPowerup = 0;
+    encouragementBackoff = 10;
+    encouragementDropActive = false;
     invulnerable = 2;
     _accumulator = 0;
     events.clear();
@@ -1808,8 +1840,7 @@ class ArcadeModel {
 
   /// The last wave of [sector] on [route] (zero-based). The carrier's
   /// sector: its loom waves, then the carrier's own wave (boss-grandeur).
-  static int wavesFor({required int sector, required int route}) =>
-      sector == 5
+  static int wavesFor({required int sector, required int route}) => sector == 5
       ? loomWavesFor(route) + 1
       : 3 + ((sector - 1) ~/ 2) + math.min(route, 3);
 
@@ -2217,16 +2248,17 @@ class ArcadeModel {
     _hintHatchesAt = null;
   }
 
-  Carrier _buildCarrier() => Carrier(
-    cycle,
-    difficulty: difficulty,
-    startingDirection: random.nextBool() ? 1 : -1,
-    startingPhase: random.nextDouble() * math.pi * 2,
-  )
-    ..glidePhase = bossRandom.nextDouble() * math.pi * 2
-    // The boss stream keeps its draw (the glide of later carriers must not
-    // move), but the module set comes from the run seed.
-    ..variant = (bossRandom.nextInt(1 << 16), bossVariant).$2;
+  Carrier _buildCarrier() =>
+      Carrier(
+          cycle,
+          difficulty: difficulty,
+          startingDirection: random.nextBool() ? 1 : -1,
+          startingPhase: random.nextDouble() * math.pi * 2,
+        )
+        ..glidePhase = bossRandom.nextDouble() * math.pi * 2
+        // The boss stream keeps its draw (the glide of later carriers must not
+        // move), but the module set comes from the run seed.
+        ..variant = (bossRandom.nextInt(1 << 16), bossVariant).$2;
 
   /// boss-grandeur: the last loom wave is cleared (or the loom's cap ran
   /// out): the carrier's wave starts and it rises from under the fog. What
@@ -2392,26 +2424,30 @@ class ArcadeModel {
             route: cycle,
             armored: archetype == EnemyArchetype.armoredSentinel,
           ); // --- fire-rate-tune
-      final demon = _spearUp(Demon( // --- spear-bearers
-        large ? width / 2 : 38 + (i % 6) * 56.0,
-        large
-            ? 44
-            : (specialEligible
-                  ? 124 + (i ~/ 6) * 32.0
-                  : 70 + (i ~/ 6) * spacing),
-        kind,
-        hp.toInt(),
-        i * 1.7 + forWave * .6,
-        elite: elite,
-        archetype: archetype,
-        shieldMax: large ? 3 + cycle : 0,
-        armorMax: large
-            ? (archetype == EnemyArchetype.armoredSentinel ? 4 : 2) + cycle ~/ 2
-            : 0,
-        // One draw, as before (the random sequence is unchanged): the
-        // rush chance is decided against it when the rush would trigger.
-        rushRoll: large ? random.nextDouble() : 1,
-      ));
+      final demon = _spearUp(
+        Demon(
+          // --- spear-bearers
+          large ? width / 2 : 38 + (i % 6) * 56.0,
+          large
+              ? 44
+              : (specialEligible
+                    ? 124 + (i ~/ 6) * 32.0
+                    : 70 + (i ~/ 6) * spacing),
+          kind,
+          hp.toInt(),
+          i * 1.7 + forWave * .6,
+          elite: elite,
+          archetype: archetype,
+          shieldMax: large ? 3 + cycle : 0,
+          armorMax: large
+              ? (archetype == EnemyArchetype.armoredSentinel ? 4 : 2) +
+                    cycle ~/ 2
+              : 0,
+          // One draw, as before (the random sequence is unchanged): the
+          // rush chance is decided against it when the rush would trigger.
+          rushRoll: large ? random.nextDouble() : 1,
+        ),
+      );
       if (large) {
         demon.entranceProgress = 0;
         demon.waitingForEscort = true;
@@ -3535,6 +3571,11 @@ class ArcadeModel {
       return;
     }
     clock += dt;
+    // --- encouragement drop: track time since last powerup collection.
+    if (combat && !shipAway) {
+      timeSinceLastPowerup += dt;
+      _checkEncouragementDrop();
+    }
     _updateForeshadow(dt); // --- atmosphere-and-swarms (presentation)
     for (final f in deflects) {
       f.age += dt;
@@ -3658,7 +3699,8 @@ class ArcadeModel {
           _groundCampaignComplete(); // --- ground war
           _flowEnd();
         } else if (mode == RunMode.levelClear || mode == RunMode.victory) {
-          if (mode == RunMode.victory) _bossCollapseEnd(); // --- boss-carrier-wire
+          if (mode == RunMode.victory)
+            _bossCollapseEnd(); // --- boss-carrier-wire
           _flowBase += transitionDuration;
           _flowReplan();
           _enterPhase(
@@ -3692,7 +3734,8 @@ class ArcadeModel {
     // play waits inside the carrier's gates (nothing to shoot; tuned on the
     // boss endurance gate, plan/calibration-current.md "Carrier v3").
     final powerDt = _gateHeld ? dt * gateHoldRate : dt;
-    for (final value in shipAway || bossRising ? const <Power>[] : Power.values) {
+    for (final value
+        in shipAway || bossRising ? const <Power>[] : Power.values) {
       if (powerTimers.containsKey(value)) {
         powerTimers[value] = math.max(0, powerTimers[value]! - powerDt);
       }
@@ -3877,6 +3920,31 @@ class ArcadeModel {
     }
     heartPickups.removeWhere((p) => p.y > height + 10);
     _updateHomingPickups(dt, fallSpeed); // --- ground war
+  }
+
+  // --- encouragement drop: check if a pity powerup should spawn.
+  void _checkEncouragementDrop() {
+    if (encouragementDropActive) return; // one at a time
+    if (timeSinceLastPowerup < encouragementBackoff) return;
+    // Spawn an encouragement drop at a random x position.
+    final x = 30 + random.nextDouble() * (width - 60);
+    final power = _selectWeightedPower();
+    pickups.add(Pickup(x, -20, power));
+    encouragementDropActive = true;
+    events.add('powerup');
+    // Increase backoff exponentially, capped at 45 seconds.
+    encouragementBackoff = math.min(45, encouragementBackoff * 1.6);
+  }
+
+  /// Weighted power selection: Powerful ~15%, Large ~10%, others ~25% each.
+  Power _selectWeightedPower() {
+    // Weights: spread 0.25, rapid 0.25, shield 0.25, powerful 0.15, large 0.10
+    final roll = random.nextDouble();
+    if (roll < 0.25) return Power.spread;
+    if (roll < 0.50) return Power.rapid;
+    if (roll < 0.75) return Power.shield;
+    if (roll < 0.90) return Power.powerful;
+    return Power.large;
   }
 
   void _hostile(Shot shot) {
@@ -4129,7 +4197,6 @@ class ArcadeModel {
   /// The sentinel's silhouette circling far behind the fog, one or two
   /// waves ahead of it (pure presentation; null when none is due).
   SentinelForeshadow? foreshadow;
-
 
   void _updateForeshadow(double dt) {
     final f = foreshadow;
@@ -4930,8 +4997,7 @@ class ArcadeModel {
     b.glidePhase += dt * Carrier.glideRate * b.movementRate;
     b.y = Carrier.fightRow + Carrier.glideAmplitude * b.glide;
     b.door =
-        ((math.sin(clock * (1.55 + b.phase * .22)) -
-                    (cycle == 0 ? 0.0 : .1)) *
+        ((math.sin(clock * (1.55 + b.phase * .22)) - (cycle == 0 ? 0.0 : .1)) *
                 2)
             .clamp(0, 1);
     if (b.sideHatchesLocked) {
@@ -4941,13 +5007,11 @@ class ArcadeModel {
       final sideBonus = cycle <= 1 ? 0.15 : 0.0;
       final sideRamp = ((clock - 0.65) / 0.35).clamp(0.0, 1.0);
       b.sideDoorLeft =
-          (((math.sin(clock * (1.45 + b.phase * .2) + 1.9) + sideBonus) *
-                  2)
+          (((math.sin(clock * (1.45 + b.phase * .2) + 1.9) + sideBonus) * 2)
               .clamp(0.0, 1.0) *
           sideRamp);
       b.sideDoorRight =
-          (((math.sin(clock * (1.45 + b.phase * .2) + 4.1) + sideBonus) *
-                  2)
+          (((math.sin(clock * (1.45 + b.phase * .2) + 4.1) + sideBonus) * 2)
               .clamp(0.0, 1.0) *
           sideRamp);
     }
@@ -4989,9 +5053,7 @@ class ArcadeModel {
         gate.queued += flockSize;
         l.release(gate);
       }
-      final transit = gate == null
-          ? .55
-          : CarrierHatches.transit(gate.gate.y);
+      final transit = gate == null ? .55 : CarrierHatches.transit(gate.gate.y);
       // §A5: a core-door flock waits in the door until it opens.
       final hold = gate != null && gate.gate.y == CarrierHatches.core.y
           ? _coreDoorWait(b, clock)
@@ -5128,9 +5190,19 @@ class ArcadeModel {
           if (crate.destroyed) {
             supplyCrates.remove(crate);
             blasts.add(Blast(crate.x, crate.y, big: true));
-            pickups.add(
-              Pickup(crate.x, crate.y, crate.power, bonus: crate.bonus),
-            );
+            // --- large fleet supply: burst into 2-3 powerups.
+            if (crate.largeFleetSupply) {
+              final count = 2 + random.nextInt(2); // 2 or 3 powerups
+              for (var i = 0; i < count; i++) {
+                final power = _selectWeightedPower();
+                final offsetX = (i - (count - 1) / 2) * 20;
+                pickups.add(Pickup(crate.x + offsetX, crate.y, power));
+              }
+            } else {
+              pickups.add(
+                Pickup(crate.x, crate.y, crate.power, bonus: crate.bonus),
+              );
+            }
             _bonusCrateOpened(crate); // --- bonus levels
             // --- mission-medals: a bonus crate pops with its own sound
             // (the 'salvage' jingle and radio meant "wave clear").
@@ -5349,12 +5421,17 @@ class ArcadeModel {
         );
       }
       if (kills % killDropEvery == 0 || (d.isLarge && wasDiving)) {
-        // --- bonus levels: the rules in force may change or withhold it.
-        final power = _bonusDrop(
-          Power.values[(math.max(1, kills ~/ killDropEvery) - 1) %
-              Power.values.length],
-        );
-        if (power != null) pickups.add(Pickup(d.x, d.y, power));
+        // --- encouragement drop: use weighted selection instead of cycle.
+        // --- large fleet supply: ~1 in 30 kill drops spawns a rare crate.
+        if (random.nextDouble() < 1.0 / 30.0) {
+          final spawnX = 50.0 + random.nextDouble() * 260.0;
+          supplyCrates.add(
+            SupplyCrate(spawnX, -20.0, Power.large, largeFleetSupply: true),
+          );
+        } else {
+          final power = _bonusDrop(_selectWeightedPower());
+          if (power != null) pickups.add(Pickup(d.x, d.y, power));
+        }
       }
       _groundDropOnKill(d); // --- ground war
     } else {
@@ -5448,8 +5525,7 @@ class ArcadeModel {
     // --- carrier-hatches §A5: the core door, wider (the only opening).
     final centerHit =
         b.door >= CarrierHatches.coreOpenAt &&
-        (shotX - b.x).abs() <=
-            CarrierHatches.coreWindow * b.door + blastRadius;
+        (shotX - b.x).abs() <= CarrierHatches.coreWindow * b.door + blastRadius;
     final leftHit =
         !b.sideHatchesLocked &&
         b.sideDoorLeft >= .55 &&
@@ -5524,6 +5600,11 @@ class ArcadeModel {
   }
 
   void collect(Power value) {
+    // --- encouragement drop: reset the timer on any powerup collection.
+    timeSinceLastPowerup = 0;
+    encouragementDropActive = false;
+    encouragementBackoff = 10; // reset to initial backoff
+
     final excluded = switch (value) {
       Power.spread => Power.large,
       Power.large => Power.spread,

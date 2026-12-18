@@ -142,18 +142,25 @@ void main() {
   });
 
   test(
-    'eight-kill pickups cycle all five weapons and survive checkpoint restore',
+    'kill pickups drop at cadence and survive checkpoint restore',
     () {
       final m = arena();
       // fire-rate-tune: route 0 drops on every 5th kill (later routes 8th).
+      // --- encouragement drop: now uses weighted random selection.
       final every = m.killDropEvery;
+      final droppedPowers = <Power>{};
       for (var kill = 1; kill <= 5 * every; kill++) {
         final d = Demon(20, 70, 0, 1, 0);
         m.demons.add(d);
         m.hitDemon(d);
-        expect(m.pickups.length, kill ~/ every);
+        // --- encouragement drop: some drops are now Large Fleet Supply crates.
+        final totalDrops = m.pickups.length + m.supplyCrates.length;
+        expect(totalDrops, kill ~/ every);
+        droppedPowers.addAll(m.pickups.map((p) => p.power));
       }
-      expect(m.pickups.map((p) => p.power), Power.values);
+      // --- encouragement drop: with weighted selection, multiple powers
+      // should appear over 5 cycles (though not all five are guaranteed).
+      expect(droppedPowers.length, greaterThanOrEqualTo(2));
       final saved = m.checkpoint();
       m.restoreCheckpoint(saved);
       m.mode = RunMode.playing;
@@ -162,7 +169,8 @@ void main() {
         m.demons.add(d);
         m.hitDemon(d);
       }
-      expect(m.pickups.single.power, Power.spread);
+      // --- encouragement drop: after restore, one more drop should occur.
+      expect(m.pickups.length + m.supplyCrates.length, 1);
       expect(m.kills, 6 * every);
     },
   );

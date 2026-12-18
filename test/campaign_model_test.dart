@@ -148,7 +148,9 @@ void main() {
         }
         drops.add(m.heartPickups.length);
         // fire-rate-tune: route 0 drops on every 5th kill (was 8th).
-        expect(m.pickups.length, 5000 ~/ m.killDropEvery);
+        // --- encouragement drop: some drops are now Large Fleet Supply crates.
+        final totalDrops = m.pickups.length + m.supplyCrates.length;
+        expect(totalDrops, 5000 ~/ m.killDropEvery);
       }
       expect(const DifficultyPolicy(Difficulty.easy).heartDropChance, .012);
       expect(const DifficultyPolicy(Difficulty.normal).heartDropChance, .008);

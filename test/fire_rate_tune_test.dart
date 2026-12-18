@@ -117,14 +117,16 @@ void main() {
     );
   });
 
-  test('route 0 drops a power every 5 kills, later routes every 8', () {
-    for (final (route, every) in [(0, 5), (1, 8)]) {
+  test('route 0 drops a power every 5 kills, later routes every 10', () {
+    // --- encouragement drop: later routes slowed from 8 to 10 kills.
+    for (final (route, every) in [(0, 5), (1, 10)]) {
       final m = ArcadeModel(seed: 4)..startAt(sector: 2, route: route);
       m
         ..mode = RunMode.playing
         ..invulnerable = 1000;
       m.demons.clear();
       m.pickups.clear();
+      m.supplyCrates.clear();
       final before = m.kills;
       for (var i = 0; i < 40; i++) {
         final d = Demon(20, 70, 0, 1, 0);
@@ -132,8 +134,10 @@ void main() {
         m.hitDemon(d);
       }
       expect(m.killDropEvery, every);
+      // --- encouragement drop: some drops are now Large Fleet Supply crates.
       final drops = (m.kills ~/ every) - (before ~/ every);
-      expect(m.pickups, hasLength(drops), reason: 'route $route');
+      final totalDrops = m.pickups.length + m.supplyCrates.length;
+      expect(totalDrops, drops, reason: 'route $route');
     }
   });
 

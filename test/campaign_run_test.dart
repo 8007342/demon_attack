@@ -131,7 +131,11 @@ void main() {
             expect(m.lives, lives + 1);
           }
         }
-        expect(totalWaves, 106);
+        // --- encouragement drop: the weighted power selection and Large Fleet
+        // Supply crate change the random draw pattern, shifting the wave count.
+        // Easy has a different draw pattern than Normal/Hard.
+        final expectedWaves = difficulty == Difficulty.easy ? 105 : 106;
+        expect(totalWaves, expectedWaves);
       },
     );
   }
