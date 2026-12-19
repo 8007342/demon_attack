@@ -3926,9 +3926,12 @@ class ArcadeModel {
   void _checkEncouragementDrop() {
     if (encouragementDropActive) return; // one at a time
     if (timeSinceLastPowerup < encouragementBackoff) return;
+    // --- the pity powerup is a drop like any other: pass the rules in force
+    // (crate:true — it is not a kill drop, so killDrops does not switch it off).
+    final power = _bonusDrop(_selectWeightedPower(), crate: true);
+    if (power == null) return; // all banned: the pity is not consumed
     // Spawn an encouragement drop at a random x position.
     final x = 30 + random.nextDouble() * (width - 60);
-    final power = _selectWeightedPower();
     pickups.add(Pickup(x, -20, power));
     encouragementDropActive = true;
     events.add('powerup');
@@ -5194,7 +5197,9 @@ class ArcadeModel {
             if (crate.largeFleetSupply) {
               final count = 2 + random.nextInt(2); // 2 or 3 powerups
               for (var i = 0; i < count; i++) {
-                final power = _selectWeightedPower();
+                // --- each burst pickup is a crate drop: pass the rules in force.
+                final power = _bonusDrop(_selectWeightedPower(), crate: true);
+                if (power == null) continue;
                 final offsetX = (i - (count - 1) / 2) * 20;
                 pickups.add(Pickup(crate.x + offsetX, crate.y, power));
               }
@@ -5424,10 +5429,15 @@ class ArcadeModel {
         // --- encouragement drop: use weighted selection instead of cycle.
         // --- large fleet supply: ~1 in 30 kill drops spawns a rare crate.
         if (random.nextDouble() < 1.0 / 30.0) {
-          final spawnX = 50.0 + random.nextDouble() * 260.0;
-          supplyCrates.add(
-            SupplyCrate(spawnX, -20.0, Power.large, largeFleetSupply: true),
-          );
+          // --- large fleet supply: a kill drop, so the rules in force gate
+          // it (Supply Run kills drop nothing); the crate carries the resolved power.
+          final cratePower = _bonusDrop(Power.large);
+          if (cratePower != null) {
+            final spawnX = 50.0 + random.nextDouble() * 260.0;
+            supplyCrates.add(
+              SupplyCrate(spawnX, -20.0, cratePower, largeFleetSupply: true),
+            );
+          }
         } else {
           final power = _bonusDrop(_selectWeightedPower());
           if (power != null) pickups.add(Pickup(d.x, d.y, power));
