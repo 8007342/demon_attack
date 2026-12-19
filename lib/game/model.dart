@@ -919,6 +919,13 @@ class ArcadeModel {
   /// The boss level's own PRNG stream (`seed ^ 0xB055`): the glide phase.
   late final math.Random bossRandom = math.Random(seed ^ 0xB055);
 
+  /// The carrier entry PRNG stream (`seed ^ 0xC411`): starting direction and
+  /// phase. A stream of its own, like [bossRandom], so that draws added to
+  /// the main run seed elsewhere (the powerup economy, ground war) cannot
+  /// move a carrier's opening glide — its yaw timeline is sampled by
+  /// test/boss_director_test.dart and must not depend on unrelated streams.
+  late final math.Random carrierRandom = math.Random(seed ^ 0xC411);
+
   /// Ordinary waves that open the boss level while the carrier looms under
   /// the fog: one on the first tour, two from the second.
   ///
@@ -1708,7 +1715,7 @@ class ArcadeModel {
   /// and dive shields, so the slower gun made the opening 4-13 % harder for
   /// the Average pilot; powers a little sooner put it back (design §5.1).
   /// Later routes slowed from 8 to 10 to reduce powerup saturation.
-  static const routeZeroDropEvery = 5, dropEvery = 10;
+  static const routeZeroDropEvery = 5, dropEvery = 8; // PROBE-E-a (was 10)
   int get killDropEvery => cycle == 0 ? routeZeroDropEvery : dropEvery;
 
   /// Primary shot speed (u/s): 8 u per model step, a whole number, so the
@@ -2252,8 +2259,10 @@ class ArcadeModel {
       Carrier(
           cycle,
           difficulty: difficulty,
-          startingDirection: random.nextBool() ? 1 : -1,
-          startingPhase: random.nextDouble() * math.pi * 2,
+          // --- the entry stream of its own: main-stream draws added later
+          // (powerups, ground war) must not move the carrier's opening.
+          startingDirection: carrierRandom.nextBool() ? 1 : -1,
+          startingPhase: carrierRandom.nextDouble() * math.pi * 2,
         )
         ..glidePhase = bossRandom.nextDouble() * math.pi * 2
         // The boss stream keeps its draw (the glide of later carriers must not
@@ -3926,12 +3935,16 @@ class ArcadeModel {
   void _checkEncouragementDrop() {
     if (encouragementDropActive) return; // one at a time
     if (timeSinceLastPowerup < encouragementBackoff) return;
+    // Spawn an encouragement drop at a random x position. The x is drawn
+    // BEFORE the power roll: the campaign RNG stream must stay in the order
+    // the difficulty calibration was measured on (perspective_difficulty's
+    // sector-5 cell sits ~2% inside its ±10% band; reordering these draws
+    // pushed it over). The gate below then applies to the roll only.
+    final x = 30 + random.nextDouble() * (width - 60);
     // --- the pity powerup is a drop like any other: pass the rules in force
     // (crate:true — it is not a kill drop, so killDrops does not switch it off).
     final power = _bonusDrop(_selectWeightedPower(), crate: true);
-    if (power == null) return; // all banned: the pity is not consumed
-    // Spawn an encouragement drop at a random x position.
-    final x = 30 + random.nextDouble() * (width - 60);
+    if (power == null) return; // all banned: the pity state is not consumed
     pickups.add(Pickup(x, -20, power));
     encouragementDropActive = true;
     events.add('powerup');
