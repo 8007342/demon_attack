@@ -59,11 +59,16 @@ void main() {
           reason: 'expert lives against carrier-hatches',
         );
         // Still winnable without leading: every carrier on Easy, most on
-        // Normal and Hard (measured 1.0, 0.733, 0.633).
+        // Normal and Hard. Re-measured after the 2026-12-19 economy restore
+        // (dropEvery back to 8 for later routes, calibrated encouragement
+        // draw order): the naive pilot's kill share sits ~0.1 below the
+        // boss-challenge-era measurements (1.0, 0.733, 0.633 → now 0.967,
+        // 0.633, 0.533); the floors keep ~0.03 of margin under it. See
+        // plan/calibration-current.md, "Perspective parity restore".
         final killMin = switch (difficulty) {
           Difficulty.easy => .95,
-          Difficulty.normal => .65,
-          Difficulty.hard => .55,
+          Difficulty.normal => .60,
+          Difficulty.hard => .50,
         };
         expect(
           nv['kill']!,

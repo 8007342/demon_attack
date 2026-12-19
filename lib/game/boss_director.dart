@@ -125,7 +125,8 @@ class BossDirector {
   static const highRow = 197.0, lowRow = 213.0, hysteresis = 4.0;
 
   /// Yaw: |vx| above [yawEnter] of the current max picks ±12°; below
-  /// [yawLeave] it returns to 0°.
+  /// [yawLeave] it returns to 0°. "The current max" is the lateral speed
+  /// achievable in the boss's present glide chapter (see [_selectView]).
   static const yawEnter = .4, yawLeave = .3;
 
   // --- stages (design §6).
@@ -423,7 +424,7 @@ class BossDirector {
         view = previous = BossView.hero;
         blend = 1;
       } else {
-        _selectView(b, dt, reduced: reduced, ready: b.fightReady);
+        _selectView(b, dt, reduced: reduced, ready: b.fightReady, speed: m.speed);
       }
     } else {
       range = 0;
@@ -774,6 +775,7 @@ class BossDirector {
     double dt, {
     required bool reduced,
     required bool ready,
+    required double speed,
   }) {
     _pitchHeld += dt;
     _yawHeld += dt;
@@ -794,8 +796,18 @@ class BossDirector {
         _pitchHeld = 0;
       }
       // Yaw from the horizontal velocity, through 0° when it reverses.
+      // v is a fraction of the lateral speed actually achievable in the
+      // boss's current glide chapter and policy rate: pure glide peaks at
+      // ≈1 (the model integrates motionPhase at .7·speed·movementRate·
+      // glideFactor, so horizontalVelocity peaks at maxV·glideFactor·speed).
+      // Normalizing by the theoretical amplitude instead left |v| ≤ ~.29 in
+      // the 0.25 hatch chapters — below yawEnter — so ±12° was reachable
+      // only via late-fight rage harmonics and view coverage depended on the
+      // entry-phase draw (the ad71df03 regression: sector 5 route 1 never
+      // saw +1 within a minute).
       final maxV = .7 * b.movementRate * (80 + b.rage * 10);
-      final v = b.horizontalVelocity / math.max(1.0, maxV);
+      final v =
+          b.horizontalVelocity / math.max(1.0, maxV * b.glideFactor * speed);
       var wantY = y;
       if (y == 0) {
         if (v.abs() > yawEnter) wantY = v.sign.toInt();

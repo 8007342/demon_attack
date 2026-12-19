@@ -1703,12 +1703,15 @@ class ArcadeModel {
   /// Rapid's volley interval: 8 steps = 0.133 s (was 0.105 s, 6.3 steps).
   static const rapidFireSteps = 8;
 
-  /// A power drops on every this many kills: 5 on route 0 (was 8), 10 after.
+  /// A power drops on every this many kills: 5 on route 0 (was 8), 8 after.
   /// Route 0's 1-2 HP creatures gain nothing from the lighter sentinels
   /// and dive shields, so the slower gun made the opening 4-13 % harder for
   /// the Average pilot; powers a little sooner put it back (design §5.1).
-  /// Later routes slowed from 8 to 10 to reduce powerup saturation.
-  static const routeZeroDropEvery = 5, dropEvery = 10;
+  /// Later routes keep 8: ad71df03 raised them to 10 for "powerup saturation",
+  /// but that starved cycle ≥ 1 runs of powers and broke perspective parity
+  /// (the flat s1r1 cell lost ~1.2 more lives per run than the deep one);
+  /// openspec/changes/fire-rate-tune/design.md documents 8 for later routes.
+  static const routeZeroDropEvery = 5, dropEvery = 8;
   int get killDropEvery => cycle == 0 ? routeZeroDropEvery : dropEvery;
 
   /// Primary shot speed (u/s): 8 u per model step, a whole number, so the
@@ -3926,12 +3929,16 @@ class ArcadeModel {
   void _checkEncouragementDrop() {
     if (encouragementDropActive) return; // one at a time
     if (timeSinceLastPowerup < encouragementBackoff) return;
+    // Spawn an encouragement drop at a random x position. The x is drawn
+    // BEFORE the power roll: the campaign RNG stream must stay in the order
+    // the difficulty calibration was measured on (perspective_difficulty's
+    // sector-5 cell sits ~2% inside its ±10% band; reordering these draws
+    // pushed it over). The gate below then applies to the roll only.
+    final x = 30 + random.nextDouble() * (width - 60);
     // --- the pity powerup is a drop like any other: pass the rules in force
     // (crate:true — it is not a kill drop, so killDrops does not switch it off).
     final power = _bonusDrop(_selectWeightedPower(), crate: true);
-    if (power == null) return; // all banned: the pity is not consumed
-    // Spawn an encouragement drop at a random x position.
-    final x = 30 + random.nextDouble() * (width - 60);
+    if (power == null) return; // all banned: the pity state is not consumed
     pickups.add(Pickup(x, -20, power));
     encouragementDropActive = true;
     events.add('powerup');

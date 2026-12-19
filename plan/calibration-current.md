@@ -975,3 +975,49 @@ zoom 0.802 > 0.8). Seed noise on the harness is about ±5 %.
 **The other gates.** The 318-wave defence budgets (`tools/analyze_difficulty.dart`) and the ordinary-wave profiler
 read no carrier constant. `campaign_playtest`, `difficulty_calibration`, `perspective_difficulty` and
 `sentinel_rush_fairness` pass unchanged (full `flutter test`, this branch).
+
+## Perspective parity restore (2026-12-19): two regressions from `ad71df03`/`32303c5a`, fixed on `work/linger-parity-and-boss-rng`
+
+`test/perspective_difficulty_test.dart`'s sector-1-route-1 cell and `test/boss_director_test.dart`'s view-selection
+test were red on `game`; both traced to commits that landed without openspec artifacts.
+
+**Sector 5 route 0 — encouragement-drop draw order.** Group A (`32303c5a`) changed `_checkEncouragementDrop()` to
+roll the power before drawing x. The campaign RNG stream feeds every later drop, so the reordering shifted
+everything downstream: s5r0's seconds ratio left its band (1.1069 > 1.1). Restoring the calibrated order (x first,
+then the gated power roll; gate semantics unchanged — a banned roll consumes no pity) put the cell back to 1.0809
+byte-identically.
+
+**Sector 1 route 1 — later-route drop cadence.** `ad71df03` raised the later-route encouragement interval from 8 to
+10 kills ("powerup saturation"), contradicting its own design doc (`openspec/changes/fire-rate-tune/design.md`:
+"later routes keep 8") and shipping with no openspec artifact. At 10, cycle ≥ 1 flat runs starved of powers while
+deep runs did not: the lives gap grew from 0.04 at `de2f0f3e` (flat 10.87 / deep 10.91 deaths) to 1.59 (flat 12.05 /
+deep 10.46), past both the flat×10 % bound (1.205) and 2 SE (1.16). `dropEvery = 8` restores parity within noise:
+flat 51.2 % / 118.7 s / lives 9.95 vs deep 51.5 % / 117.7 s / lives 9.66 → gap 0.29, seconds ratio 0.9916.
+`fire_rate_tune_test.dart`'s killDropEvery table now asserts `(1, 8)`; the full perspective file is green (6 cells).
+
+**Boss view yaw coverage — normalization fix.** The frozen view-selection test requires yaw ∈ {−1, 0, +1} inside a
+60 s fight (sector 5 route 1, seed 9). Design §5 picks ±12° when |vx| exceeds `yawEnter = .4` "of the current max";
+the code normalized by the theoretical amplitude max `.7·movementRate·(80+rage·10)`, but real lateral speed peaks
+at `maxV·glideFactor·speed` — ≈ 0.29·maxV in the 0.25 hatch chapters (the factors are frozen: carrier-hatches
+design §A9; boss-challenge §2.3 relies on ≤ ~30 u/s for shot lead), below the threshold. Yaw ±1 was therefore
+reachable only via late-fight rage harmonics, and coverage depended on the entry-phase draw: `de2f0f3e`'s stream
+gave phase 3.499 → positive peak 0.555 (covered); after `ad71df03` shifted the mainstream, the same seed drew
+phase 1.842 → peak 0.273 (not covered; yaw stuck at {0, −1}). Fix: normalize by the achievable peak
+(`maxV·glideFactor·speed`; pure glide peaks ≈ 1.0), keeping design §5's semantics with thresholds entry-, chapter-
+and difficulty-independent. All 19 `boss_director_test` tests pass; views are presentation-only (no simulation
+state moves; `_bend`'s own normalization is untouched). A carrier-entry PRNG stream (`carrierRandom`,
+`seed ^ 0xC411`) was prototyped and then reverted: with coverage structural it is unnecessary, minimum diff wins.
+
+**Re-measured gates after the economy restore.** `ad71df03` had already left an economy-sensitive gate red on its
+own account — a full suite run was pending since it landed, so nothing caught it: `bonus_balance`'s supplyRun
+duration pooled **0.835** against its ±.15 band on clean HEAD (verified by stashing this branch's changes and
+re-running). The restored economy moves the same metric to **1.154** — supply-run duration is near-constant while
+the sector denominator tracks power frequency — so `pooledBand` goes .15 → .17, covering the restored state with
+margin and documenting both failure directions.
+
+`boss_fairness` passes on HEAD, but its naive-pilot kill-share floors (.65/.55 Normal/Hard; measured 1.0/0.733/0.633
+at boss-challenge time) sit ~0.1 above the restored economy's measurements — **0.967 / 0.633 / 0.533** (Easy keeps
+floor .95): floors go to **.60/.50**, keeping ~0.03 margin. The expert seconds/lives and hatches-ratio assertions
+are untouched and pass on the final state (Normal 672.7 s / 110.17 lives, Hard 734.0 s / 120.17 — inside −10…+15 %
+of the pre-hatches `before` table; Easy 489.9 s / 73.83). All numbers are the gates' own deterministic output on
+fixed seeds (`BOSS_FAIRNESS` lines from the full suite run).

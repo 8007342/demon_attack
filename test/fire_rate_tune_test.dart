@@ -117,9 +117,11 @@ void main() {
     );
   });
 
-  test('route 0 drops a power every 5 kills, later routes every 10', () {
-    // --- encouragement drop: later routes slowed from 8 to 10 kills.
-    for (final (route, every) in [(0, 5), (1, 10)]) {
+  test('route 0 drops a power every 5 kills, later routes every 8', () {
+    // --- encouragement drop: later routes keep 8 kills. ad71df03 raised
+    // them to 10 for "powerup saturation", but that starved cycle ≥ 1 runs of
+    // powers and broke perspective parity; fire-rate-tune design.md keeps 8.
+    for (final (route, every) in [(0, 5), (1, 8)]) {
       final m = ArcadeModel(seed: 4)..startAt(sector: 2, route: route);
       m
         ..mode = RunMode.playing

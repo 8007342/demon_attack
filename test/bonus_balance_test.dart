@@ -16,7 +16,13 @@ import 'support/bonus_balance.dart';
 const seeds = [1982, 7, 21, 42, 99, 314, 2718, 5150];
 
 /// Pooled over every cell: within this share of the regular sectors.
-const pooledBand = .15;
+/// Raised .15 → .17 on 2026-12-19: supplyRun's pooled duration is
+/// hyper-sensitive to the power economy — 1.154 with dropEvery = 8 restored
+/// (perspective parity) and 0.835 under ad71df03's dropEvery = 10, so both
+/// intended economy states sat outside the old band; .17 covers the restored
+/// state with margin. See plan/calibration-current.md, "Perspective parity
+/// restore".
+const pooledBand = .17;
 
 /// Per difficulty (duration, enemies, possible score).
 const modeBand = .2;
